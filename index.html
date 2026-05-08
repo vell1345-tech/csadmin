@@ -1,0 +1,2642 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>플랫폼 사용량 대시보드</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans KR', sans-serif; background: #f0f2f5; color: #1a1a2e; font-size: 13px; }
+
+    /* NAV */
+    .nav { background: #1a1a2e; padding: 0 28px; box-shadow: 0 2px 8px rgba(0,0,0,0.3); display: flex; align-items: center; position: sticky; top: 0; z-index: 999; }
+    .nav-brand { color: #fff; font-weight: 800; font-size: 16px; margin-right: 32px; padding: 15px 0; letter-spacing: -0.5px; }
+    .nav-tab { background: none; border: none; border-bottom: 3px solid transparent; cursor: pointer; padding: 16px 16px; font-size: 13px; color: rgba(255,255,255,0.5); transition: all 0.2s; font-family: inherit; }
+    .nav-tab.active { color: #fff; font-weight: 700; border-bottom-color: #4f46e5; }
+    .nav-tab:hover { color: rgba(255,255,255,0.8); }
+
+    /* LAYOUT */
+    .content { max-width: 1280px; margin: 0 auto; padding: 20px 28px; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .page-header { margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-start; }
+    .page-title { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+    .page-sub { font-size: 12px; color: #6b7280; }
+
+    /* CARDS */
+    .card { background: #fff; border-radius: 10px; padding: 16px 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 14px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+    .grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 14px; }
+    .mb14 { margin-bottom: 14px; }
+
+    /* METRIC CARD */
+    .metric-card { background: #fff; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border-top: 3px solid; }
+    .metric-top { display: flex; justify-content: space-between; align-items: flex-start; }
+    .metric-label { font-size: 11px; color: #6b7280; margin-bottom: 4px; }
+    .metric-value { font-size: 22px; font-weight: 700; }
+    .metric-sub { font-size: 10px; color: #9ca3af; margin-top: 3px; }
+    .metric-icon { font-size: 20px; }
+
+    /* SECTION TITLE */
+    .sec-title { font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 12px; padding-bottom: 7px; border-bottom: 1px solid #e5e7eb; }
+
+    /* TABLE */
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { text-align: left; padding: 0 0 8px; font-weight: 500; color: #6b7280; border-bottom: 1px solid #e5e7eb; }
+    td { padding: 7px 4px; border-top: 1px solid #f3f4f6; }
+    td:first-child, th:first-child { padding-left: 0; }
+    td:last-child, th:last-child { text-align: right; }
+    .cs-row { cursor: pointer; transition: background 0.15s; }
+    .cs-row:hover { background: #f8f8ff; }
+
+    /* BADGES */
+    .badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 20px; padding: 2px 8px; font-size: 11px; font-weight: 600; }
+    .badge-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+    .tag { background: #f3f4f6; border-radius: 4px; padding: 2px 7px; font-size: 11px; color: #6b7280; }
+    .tag-purple { background: #ede9fe; color: #7c3aed; }
+
+    /* PROGRESS */
+    .progress-wrap { background: #e5e7eb; border-radius: 6px; height: 8px; overflow: hidden; }
+    .progress-bar { height: 100%; border-radius: 6px; transition: width 0.6s ease; }
+
+    /* FILTER BUTTONS */
+    .filters { display: flex; gap: 5px; }
+    .filter-btn { padding: 3px 9px; border-radius: 6px; border: none; cursor: pointer; font-size: 11px; background: #f3f4f6; color: #6b7280; font-family: inherit; transition: all 0.15s; }
+    .filter-btn.active { background: #4f46e5; color: #fff; font-weight: 600; }
+    .filter-btn:hover:not(.active) { background: #e0e7ff; color: #4f46e5; }
+
+    /* INACTIVE ALERT */
+    .inactive-card { padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; }
+
+    /* CHART */
+    .chart-wrap { position: relative; }
+
+    /* ADOPTION */
+    .adopt-row { margin-bottom: 10px; }
+    /* LINK BTN */
+    .link-btn { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 7px; border: 1px solid #4f46e5; background: #fff; color: #4f46e5; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+    .link-btn:hover { background: #4f46e5; color: #fff; }
+
+    /* ====== MODAL ====== */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1000; align-items: center; justify-content: center; overflow: hidden; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: #fff; border-radius: 14px; width: 680px; max-width: 96vw; max-height: 90vh; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 20px 60px rgba(0,0,0,0.25); animation: slideUp 0.2s ease; }
+    @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .modal-header { padding: 20px 24px 14px; border-bottom: 1px solid #e5e7eb; display: flex; justify-content: space-between; align-items: flex-start; }
+    .modal-body { padding: 20px 24px; }
+    .modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: #9ca3af; line-height: 1; }
+    .modal-close:hover { color: #374151; }
+
+    .health-score-big { font-size: 42px; font-weight: 800; line-height: 1; }
+    .health-axis { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .health-axis-item { background: #f9fafb; border-radius: 8px; padding: 12px; text-align: center; }
+    .health-axis-label { font-size: 11px; color: #6b7280; margin-bottom: 4px; }
+    .health-axis-val { font-size: 18px; font-weight: 700; }
+    .health-axis-max { font-size: 10px; color: #9ca3af; }
+    .health-formula { font-size: 10px; color: #9ca3af; margin-top: 6px; text-align: center; }
+
+    /* ====== MARKETING INTELLIGENCE ====== */
+    .mkt-section-title { font-size: 15px; font-weight: 700; color: #1a1a2e; margin-bottom: 12px; }
+    .mkt-filter-bar { display: flex; gap: 7px; margin-bottom: 14px; flex-wrap: wrap; }
+    .mkt-filter { padding: 4px 14px; border-radius: 20px; border: 1.5px solid #e5e7eb; font-size: 12px; font-weight: 500; cursor: pointer; background: #fff; color: #6b7280; font-family: inherit; transition: all 0.15s; }
+    .mkt-filter.active { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+    .mkt-filter:hover:not(.active) { border-color: #4f46e5; color: #4f46e5; }
+
+    .lifecycle-item { display: flex; align-items: flex-start; gap: 10px; background: #f0f7ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; font-size: 12px; color: #374151; }
+    .lifecycle-icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+
+    .opp-card { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f3f4f6; }
+    .opp-card:last-child { border-bottom: none; }
+    .opp-name { font-weight: 600; font-size: 13px; color: #1a1a2e; }
+    .opp-sub { font-size: 11px; color: #9ca3af; margin-top: 2px; }
+    .opp-tag { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+
+    /* ACTION QUEUE */
+    .action-status { display: inline-flex; align-items: center; gap: 4px; border-radius: 20px; padding: 2px 9px; font-size: 11px; font-weight: 600; }
+
+    /* SECTION HEADER */
+    .section-hd { display:flex; align-items:center; gap:10px; margin: 8px 0 12px; padding: 9px 14px; background:#f8fafc; border-radius:8px; border-left:3px solid #4f46e5; }
+    .section-hd-title { font-size:13px; font-weight:700; color:#1a1a2e; }
+    .section-hd-sub { font-size:11px; color:#9ca3af; margin-top:1px; }
+    .lang-toggle { margin-left:auto; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.25); color:rgba(255,255,255,0.7); border-radius:20px; padding:5px 16px; font-size:12px; font-weight:700; cursor:pointer; font-family:inherit; transition:all 0.2s; letter-spacing:1px; flex-shrink:0; }
+    .lang-toggle:hover { background:rgba(255,255,255,0.2); color:#fff; }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-brand">Angelswing</div>
+  <button class="nav-tab active" onclick="switchTab('field',this)">🏗️ 현장 대시보드</button>
+  <button class="nav-tab" onclick="switchTab('cs',this)">🎧 CS 팀 대시보드</button>
+  <button class="nav-tab" onclick="switchTab('org',this)">🏢 조직 관리자</button>
+  <button class="nav-tab" onclick="switchTab('org2',this)">📋 조직 관리자 (횟수차감)</button>
+  <button class="lang-toggle" onclick="toggleLang()" id="lang-btn">EN</button>
+</nav>
+
+<!-- ====== 사용자 접속 모달 ====== -->
+<div class="modal-overlay" id="user-modal-overlay" onclick="closeUserModal(event)">
+  <div class="modal" style="width:720px">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-size:16px;font-weight:700;margin-bottom:4px">👥 활성 사용자 상세</h3>
+        <div style="font-size:12px;color:#6b7280">힐스테이트 광교 · 최근 30일 기준</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="filters" id="user-modal-filters">
+          <button class="filter-btn active" onclick="filterUserModal('전체',this)">전체</button>
+          <button class="filter-btn" onclick="filterUserModal('Admin',this)">Admin</button>
+          <button class="filter-btn" onclick="filterUserModal('Pilot',this)">Pilot</button>
+          <button class="filter-btn" onclick="filterUserModal('Member',this)">Member</button>
+          <button class="filter-btn" onclick="filterUserModal('Viewer',this)">Viewer</button>
+        </div>
+        <button class="modal-close" onclick="closeUserModal()">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" style="padding:16px 24px 24px">
+      <!-- KPI 요약 -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px" id="user-modal-kpis"></div>
+      <!-- 사용자 리스트 -->
+      <table>
+        <thead>
+          <tr>
+            <th>이름</th>
+            <th>권한</th>
+            <th>최근 접속</th>
+            <th>이번달 접속</th>
+            <th>주요 사용 기능</th>
+            <th style="text-align:center">기기</th>
+            <th style="text-align:center">상태</th>
+          </tr>
+        </thead>
+        <tbody id="user-modal-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ====== 소스포토 모달 ====== -->
+<div class="modal-overlay" id="photo-modal-overlay" onclick="closePhotoModal(event)">
+  <div class="modal" style="width:740px">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-size:16px;font-weight:700;margin-bottom:4px">📸 누적 소스포토 상세</h3>
+        <div style="font-size:12px;color:#6b7280">힐스테이트 광교 · 전체 업로드 이력 및 차감 현황</div>
+      </div>
+      <button class="modal-close" onclick="closePhotoModal()">✕</button>
+    </div>
+    <div class="modal-body" style="padding:16px 24px 24px">
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px" id="photo-modal-kpis"></div>
+      <!-- 유형별 분포 -->
+      <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:10px" data-i18n="photo.type.title">데이터 유형별 분포</div>
+      <div id="photo-type-bars" style="margin-bottom:16px"></div>
+      <!-- 업로드 이력 테이블 -->
+      <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:10px" data-i18n="photo.history.title">월별 업로드 이력</div>
+      <table>
+        <thead>
+          <tr><th>월</th><th>업로더</th><th>유형</th><th style="text-align:right">장수</th><th style="text-align:right">용량</th><th style="text-align:center">횟수</th></tr>
+        </thead>
+        <tbody id="photo-modal-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ====== 누적 데이터 모달 ====== -->
+<div class="modal-overlay" id="data-modal-overlay" onclick="closeDataModal(event)">
+  <div class="modal" style="width:700px">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-size:16px;font-weight:700;margin-bottom:4px">🗄️ 누적 데이터 상세</h3>
+        <div style="font-size:12px;color:#6b7280">힐스테이트 광교 · 전체 저장 용량 분류</div>
+      </div>
+      <button class="modal-close" onclick="closeDataModal()">✕</button>
+    </div>
+    <div class="modal-body" style="padding:16px 24px 24px">
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:16px" id="data-modal-kpis"></div>
+      <!-- 전체 용량 -->
+      <div style="margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px">
+          <span style="font-weight:600;color:#374151" data-i18n="data.total.label">전체 사용 용량</span>
+          <span style="color:#2563eb;font-weight:700">142.3 GB</span>
+        </div>
+      </div>
+      <!-- 유형별 용량 -->
+      <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:10px">데이터 유형별 용량</div>
+      <div id="data-type-breakdown" style="margin-bottom:16px"></div>
+      <!-- 월별 누적 증가 -->
+      <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:10px">월별 누적 용량 증가</div>
+      <table>
+        <thead>
+          <tr><th>월</th><th>유형</th><th style="text-align:right">추가 용량</th><th style="text-align:right">누적 용량</th><th style="text-align:right">증가율</th></tr>
+        </thead>
+        <tbody id="data-modal-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ====== 이슈 모달 ====== -->
+<div class="modal-overlay" id="issue-modal-overlay" onclick="closeIssueModal(event)">
+  <div class="modal" style="width:760px">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-size:16px;font-weight:700;margin-bottom:4px">⚠️ 이슈 현황 상세</h3>
+        <div style="font-size:12px;color:#6b7280">힐스테이트 광교 · 전체 87건</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="filters" id="issue-modal-filters">
+          <button class="filter-btn active" onclick="filterIssueModal('전체',this)">전체 87</button>
+          <button class="filter-btn" onclick="filterIssueModal('미해결',this)" style="color:#dc2626">미해결 23</button>
+          <button class="filter-btn" onclick="filterIssueModal('진행 중',this)" style="color:#d97706">진행 중 31</button>
+          <button class="filter-btn" onclick="filterIssueModal('완료',this)" style="color:#059669">완료 33</button>
+        </div>
+        <button class="modal-close" onclick="closeIssueModal()">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" style="padding:16px 24px 24px">
+      <!-- KPI -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px">
+        <div style="background:#fef2f2;border-radius:8px;padding:10px 14px;border-left:3px solid #dc2626;text-align:center">
+          <div style="font-size:10px;color:#6b7280;margin-bottom:3px">미해결</div>
+          <div style="font-size:22px;font-weight:700;color:#dc2626">23건</div>
+        </div>
+        <div style="background:#fff7ed;border-radius:8px;padding:10px 14px;border-left:3px solid #d97706;text-align:center">
+          <div style="font-size:10px;color:#6b7280;margin-bottom:3px">진행 중</div>
+          <div style="font-size:22px;font-weight:700;color:#d97706">31건</div>
+        </div>
+        <div style="background:#f0fdf4;border-radius:8px;padding:10px 14px;border-left:3px solid #059669;text-align:center">
+          <div style="font-size:10px;color:#6b7280;margin-bottom:3px">완료</div>
+          <div style="font-size:22px;font-weight:700;color:#059669">33건</div>
+        </div>
+        <div style="background:#f9fafb;border-radius:8px;padding:10px 14px;border-left:3px solid #6b7280;text-align:center">
+          <div style="font-size:10px;color:#6b7280;margin-bottom:3px">해결률</div>
+          <div style="font-size:22px;font-weight:700;color:#374151">73%</div>
+        </div>
+      </div>
+      <!-- 이슈 테이블 -->
+      <table>
+        <thead>
+          <tr>
+            <th style="width:40px">#</th>
+            <th>이슈 내용</th>
+            <th>유형</th>
+            <th>등록자</th>
+            <th>등록일</th>
+            <th style="text-align:center">우선순위</th>
+            <th style="text-align:center">상태</th>
+          </tr>
+        </thead>
+        <tbody id="issue-modal-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ====== CS 상세 모달 ====== -->
+<div class="modal-overlay" id="cs-detail-overlay" onclick="closeCSDetailModal(event)">
+  <div class="modal" style="width:780px">
+    <div class="modal-header">
+      <div>
+        <h3 id="cs-detail-title" style="font-size:16px;font-weight:700;margin-bottom:4px"></h3>
+        <div id="cs-detail-sub" style="font-size:12px;color:#6b7280"></div>
+      </div>
+      <button class="modal-close" onclick="closeCSDetailModal()">✕</button>
+    </div>
+    <div class="modal-body" style="padding:16px 24px 24px">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px" id="cs-detail-kpis"></div>
+      <table>
+        <thead><tr><th>프로젝트</th><th>유형</th><th>건강도</th><th>최근 업로드</th><th>사용자</th><th>플랜</th><th>담당 CS</th></tr></thead>
+        <tbody id="cs-detail-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ====== 조직관리자 상세 모달 ====== -->
+<div class="modal-overlay" id="org-detail-overlay" onclick="closeOrgDetailModal(event)">
+  <div class="modal" style="width:780px">
+    <div class="modal-header">
+      <div>
+        <h3 id="org-detail-title" style="font-size:16px;font-weight:700;margin-bottom:4px"></h3>
+        <div id="org-detail-sub" style="font-size:12px;color:#6b7280"></div>
+      </div>
+      <button class="modal-close" onclick="closeOrgDetailModal()">✕</button>
+    </div>
+    <div class="modal-body" style="padding:16px 24px 24px" id="org-detail-body"></div>
+  </div>
+</div>
+
+<!-- ====== MODAL ====== -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-header">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+          <span id="modal-type-tag" class="tag"></span>
+          <h3 id="modal-title" style="font-size:16px;font-weight:700"></h3>
+        </div>
+        <div id="modal-sub" style="font-size:12px;color:#6b7280"></div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="sec-title">건강도 점수 산출 기준</div>
+      <div style="display:flex;align-items:center;gap:20px;margin-bottom:14px">
+        <div>
+          <div style="font-size:11px;color:#6b7280;margin-bottom:3px">종합 건강도</div>
+          <div id="modal-health-big" class="health-score-big"></div>
+          <div style="font-size:11px;color:#9ca3af">/ 100점</div>
+        </div>
+        <div style="flex:1">
+          <div class="health-axis" id="modal-health-axis"></div>
+          <div class="health-formula">접속 빈도 40점 + 데이터 업데이트 35점 + 핵심 기능 사용 25점</div>
+        </div>
+      </div>
+      <div class="sec-title" style="margin-top:16px">프로젝트 현황</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px" id="modal-kpis"></div>
+      <div class="sec-title" id="modal-upload-title">월별 소스포토 업로드 횟수</div>
+      <div id="modal-upload-content" style="margin-bottom:16px"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding-top:14px;border-top:1px solid #e5e7eb">
+        <div><span style="font-size:12px;color:#6b7280">담당 CS: </span><span id="modal-cs-owner" style="font-size:12px;font-weight:600;color:#374151"></span></div>
+        <div style="display:flex;gap:8px">
+          <button class="link-btn" onclick="goToFieldFromModal()">🏗️ 현장 대시보드 보기 →</button>
+          <button class="link-btn" style="border-color:#059669;color:#059669" onclick="closeModal()">✓ 확인</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="content">
+
+  <!-- ====== FIELD PAGE ====== -->
+  <div id="page-field" class="page active">
+    <div class="page-header">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          <span id="field-type-badge" style="background:#4f46e5;color:#fff;border-radius:7px;padding:4px 10px;font-size:11px;font-weight:600">아파트</span>
+          <h2 class="page-title" id="field-page-title" style="margin:0">힐스테이트 광교 현장</h2>
+        </div>
+        <p class="page-sub" id="field-page-dates">프로젝트 시작일: 2024-03-15 &nbsp;·&nbsp; 최근 업로드: 2025-04-23 14:32</p>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button id="proj-btn-pro" onclick="switchFieldProject('pro')" style="padding:7px 16px;border-radius:8px;border:2px solid #4f46e5;background:#4f46e5;color:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">🚀 힐스테이트 광교</button>
+        <button id="proj-btn-basic" onclick="switchFieldProject('basic')" style="padding:7px 16px;border-radius:8px;border:2px solid #e5e7eb;background:#fff;color:#6b7280;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">📦 금호에코델타</button>
+      </div>
+    </div>
+
+    <div class="section-hd"><span style="font-size:16px">📊</span><div><div class="section-hd-title" data-i18n="field.kpi.hd.title">핵심 지표</div><div class="section-hd-sub" data-i18n="field.kpi.hd.sub">누적 데이터 및 현황 요약 · 각 항목 클릭 시 상세보기</div></div></div>
+
+    <!-- KPIs -->
+    <div class="grid-4">
+      <div class="metric-card" style="border-top-color:#4f46e5;cursor:pointer;transition:box-shadow 0.15s" onclick="openPhotoModal()" onmouseover="this.style.boxShadow='0 4px 12px rgba(79,70,229,0.2)'" onmouseout="this.style.boxShadow=''">
+        <div class="metric-top"><div><div class="metric-label">누적 소스포토</div><div class="metric-value" id="field-kpi-photos">18,420장</div><div class="metric-sub">클릭하여 상세보기</div></div><div class="metric-icon">📸</div></div>
+      </div>
+      <div class="metric-card" style="border-top-color:#2563eb;cursor:pointer;transition:box-shadow 0.15s" onclick="openDataModal()" onmouseover="this.style.boxShadow='0 4px 12px rgba(37,99,235,0.2)'" onmouseout="this.style.boxShadow=''">
+        <div class="metric-top"><div><div class="metric-label">누적 데이터</div><div class="metric-value" id="field-kpi-data">142.3 GB</div><div class="metric-sub">전체 업로드 용량 · 클릭하여 상세보기</div></div><div class="metric-icon">🗄️</div></div>
+      </div>
+      <div class="metric-card" style="border-top-color:#d97706;cursor:pointer;transition:box-shadow 0.15s" onclick="openIssueModal()" onmouseover="this.style.boxShadow='0 4px 12px rgba(217,119,6,0.2)'" onmouseout="this.style.boxShadow=''">
+        <div class="metric-top"><div><div class="metric-label">미해결 이슈</div><div class="metric-value" id="field-kpi-issues" style="color:#d97706">23건</div><div class="metric-sub" id="field-kpi-issues-sub">전체 87건 중 · 클릭하여 상세보기</div></div><div class="metric-icon">⚠️</div></div>
+      </div>
+      <div class="metric-card" style="border-top-color:#059669;cursor:pointer;transition:box-shadow 0.15s" onclick="openUserModal()" onmouseover="this.style.boxShadow='0 4px 12px rgba(5,150,105,0.2)'" onmouseout="this.style.boxShadow=''">
+        <div class="metric-top"><div><div class="metric-label">활성 사용자</div><div class="metric-value" id="field-kpi-users">12명</div><div class="metric-sub">최근 30일 · 클릭하여 상세보기</div></div><div class="metric-icon">👥</div></div>
+      </div>
+    </div>
+
+    <div class="section-hd"><span style="font-size:16px">📤</span><div><div class="section-hd-title" data-i18n="field.upload.hd.title">업로드 현황</div><div class="section-hd-sub" data-i18n="field.upload.hd.sub">플랜 정보 및 최근 업로드 이력</div></div></div>
+
+    <!-- Contract + Upload Table -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="sec-title" data-i18n="field.upload.plan.title">업로드 플랜</div>
+        <div id="field-plan-section"></div>
+      </div>
+      <div class="card">
+        <div class="sec-title" data-i18n="field.upload.history.title">최근 업로드 이력</div>
+        <table>
+          <thead><tr><th>날짜</th><th>업로더</th><th>유형</th><th>장수</th></tr></thead>
+          <tbody id="field-upload-history"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section-hd"><span style="font-size:16px">📈</span><div><div class="section-hd-title" data-i18n="field.analysis.hd.title">사용 분석</div><div class="section-hd-sub" data-i18n="field.analysis.hd.sub">기간별 업로드 추이 · 사용자 활동 · 기능 사용량</div></div></div>
+
+    <!-- Charts Row -->
+    <div class="grid-2">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div class="sec-title" style="margin:0;border:none;padding:0" data-i18n="field.upload.monthly.title">월별 소스포토 업로드</div>
+          <span id="upload-period-label" style="font-size:11px;color:#9ca3af">최근 6개월</span>
+        </div>
+        <div class="chart-wrap"><canvas id="uploadChart" height="160"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="sec-title" data-i18n="field.activity.title">30일 사용자 활동량</div>
+        <div class="chart-wrap"><canvas id="activityChart" height="160"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid-2 mb14">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div class="sec-title" style="margin:0;border:none;padding:0" data-i18n="field.feature.title">주요 기능 사용량</div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <button onclick="featureMonthStep(-1)" style="width:22px;height:22px;border:1px solid #e5e7eb;border-radius:5px;background:#fff;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center">‹</button>
+            <span id="feature-month-label" style="font-size:12px;font-weight:600;color:#374151;min-width:32px;text-align:center"></span>
+            <button onclick="featureMonthStep(1)" style="width:22px;height:22px;border:1px solid #e5e7eb;border-radius:5px;background:#fff;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center">›</button>
+          </div>
+        </div>
+        <div id="feature-charts-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== CS PAGE ====== -->
+  <div id="page-cs" class="page">
+    <div class="page-header" style="display:block">
+      <h2 class="page-title">CS 팀 모니터링</h2>
+      <p class="page-sub">프로젝트 건강도 모니터링 및 비활성 현장 관리 &nbsp;·&nbsp; <span style="color:#4f46e5;font-weight:500">행 클릭 시 상세 보기</span></p>
+    </div>
+
+    <div class="section-hd"><span style="font-size:16px">📊</span><div><div class="section-hd-title" data-i18n="cs.proj.hd.title">프로젝트 현황</div><div class="section-hd-sub" data-i18n="cs.proj.hd.sub">전체 프로젝트 건강도 모니터링 · 비활성 현장 알림</div></div></div>
+
+    <div class="grid-4">
+      <div class="metric-card" style="border-top-color:#4f46e5;cursor:pointer;transition:box-shadow 0.15s" onclick="openCSDetailModal('all')" onmouseover="this.style.boxShadow='0 4px 12px rgba(79,70,229,0.2)'" onmouseout="this.style.boxShadow=''">
+        <div class="metric-top"><div><div class="metric-label" data-i18n="cs.kpi0.label">전체 프로젝트</div><div class="metric-value">7개</div><div class="metric-sub" data-i18n="cs.kpi.sub">클릭하여 상세보기</div></div><div class="metric-icon">🏗️</div></div>
+      </div>
+      <div class="metric-card" style="border-top-color:#059669;cursor:pointer;transition:box-shadow 0.15s" onclick="openCSDetailModal('active')" onmouseover="this.style.boxShadow='0 4px 12px rgba(5,150,105,0.2)'" onmouseout="this.style.boxShadow=''">
+        <div class="metric-top"><div><div class="metric-label" data-i18n="cs.kpi1.label">정상 운영</div><div class="metric-value">4개</div><div class="metric-sub" data-i18n="cs.kpi.sub">클릭하여 상세보기</div></div><div class="metric-icon">✅</div></div>
+      </div>
+      <div class="metric-card" style="border-top-color:#d97706;cursor:pointer;transition:box-shadow 0.15s" onclick="openCSDetailModal('caution')" onmouseover="this.style.boxShadow='0 4px 12px rgba(217,119,6,0.2)'" onmouseout="this.style.boxShadow=''">
+        <div class="metric-top"><div><div class="metric-label" data-i18n="cs.kpi2.label">주의 필요</div><div class="metric-value">2개</div><div class="metric-sub" data-i18n="cs.kpi.sub">클릭하여 상세보기</div></div><div class="metric-icon">⚠️</div></div>
+      </div>
+      <div class="metric-card" style="border-top-color:#dc2626;cursor:pointer;transition:box-shadow 0.15s" onclick="openCSDetailModal('critical')" onmouseover="this.style.boxShadow='0 4px 12px rgba(220,38,38,0.2)'" onmouseout="this.style.boxShadow=''">
+        <div class="metric-top"><div><div class="metric-label" data-i18n="cs.kpi3.label">즉시 대응</div><div class="metric-value" style="color:#dc2626">1개</div><div class="metric-sub" data-i18n="cs.kpi.sub">클릭하여 상세보기</div></div><div class="metric-icon">🚨</div></div>
+      </div>
+    </div>
+
+    <div class="grid-2-1">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div class="sec-title" style="margin:0;border:none;padding:0" data-i18n="cs.health.title">프로젝트 건강도 현황</div>
+          <div class="filters">
+            <button class="filter-btn active" onclick="filterCS('all',this)" data-i18n="cs.filter.all">전체</button>
+            <button class="filter-btn" onclick="filterCS('active',this)" data-i18n="cs.filter.active">정상</button>
+            <button class="filter-btn" onclick="filterCS('caution',this)" data-i18n="cs.filter.caution">주의</button>
+            <button class="filter-btn" onclick="filterCS('warning',this)" data-i18n="cs.filter.warning">경고</button>
+            <button class="filter-btn" onclick="filterCS('critical',this)" data-i18n="cs.filter.critical">위험</button>
+          </div>
+        </div>
+        <table>
+          <thead><tr>
+            <th data-i18n="cs.th.project">프로젝트</th>
+            <th data-i18n="cs.th.type">유형</th>
+            <th data-i18n="cs.th.health">건강도</th>
+            <th data-i18n="cs.th.lastupload">최근 업로드</th>
+            <th data-i18n="cs.th.users">사용자</th>
+            <th data-i18n="cs.th.plan">계약</th>
+            <th>CS</th>
+          </tr></thead>
+          <tbody id="cs-tbody"></tbody>
+        </table>
+      </div>
+      <div>
+        <div class="card">
+          <div class="sec-title" data-i18n="cs.inactive.title">장기 미업로드 현장</div>
+          <div id="inactive-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-hd"><span style="font-size:16px">📤</span><div><div class="section-hd-title" data-i18n="cs.upload.hd.title">업로드 분석</div><div class="section-hd-sub" data-i18n="cs.upload.hd.sub">전체 프로젝트 월간 소스포토 업로드 빈도</div></div></div>
+
+    <div class="card mb14">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div class="sec-title" style="margin:0;border:none;padding:0" data-i18n="cs.upload.chart.title">소스포토 월간 업로드 빈도 (전체 프로젝트)</div>
+        <div class="filters">
+          <button class="filter-btn" onclick="setCsUploadPeriod(12,this)" data-i18n="cs.upload.tab.12">12개월</button>
+          <button class="filter-btn active" onclick="setCsUploadPeriod(6,this)" data-i18n="cs.upload.tab.6">6개월</button>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="csUploadChart" height="80"></canvas></div>
+    </div>
+
+    <div class="section-hd" style="border-left-color:#7c3aed"><span style="font-size:16px">🎯</span><div><div class="section-hd-title" data-i18n="cs.mkt.hd.title">마케팅 인텔리전스</div><div class="section-hd-sub" data-i18n="cs.mkt.hd.sub">Use Case 파이프라인 · 업셀링 기회 · 라이프사이클 알림</div></div></div>
+
+    <!-- ====== 마케팅 인텔리전스 ====== -->
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div class="mkt-section-title" style="margin:0" data-i18n="cs.mkt.title">마케팅 인텔리전스</div>
+      <div class="mkt-filter-bar" style="margin:0" id="mkt-filters">
+        <button class="mkt-filter active" onclick="setMktFilter('전체',this)" data-i18n="cs.mkt.f.all">전체</button>
+        <button class="mkt-filter" onclick="setMktFilter('BIM',this)">BIM</button>
+        <button class="mkt-filter" onclick="setMktFilter('ESS',this)">ESS</button>
+        <button class="mkt-filter" onclick="setMktFilter('360',this)">360</button>
+        <button class="mkt-filter" onclick="setMktFilter('공정사진',this)" data-i18n="cs.mkt.f.progress">공정사진</button>
+        <button class="mkt-filter" onclick="setMktFilter('정사사진',this)" data-i18n="cs.mkt.f.ortho">정사사진</button>
+        <button class="mkt-filter" onclick="setMktFilter('Drawing',this)">Drawing</button>
+      </div>
+    </div>
+
+    <!-- Use Case 파이프라인 칸반 -->
+    <div class="card mb14">
+      <div class="sec-title" data-i18n="cs.pipeline.title">Use Case 파이프라인</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px" id="pipeline-kanban"></div>
+    </div>
+
+    <!-- 업셀링 매트릭스 + 기회탐지 -->
+    <div class="grid-2 mb14">
+      <div class="card">
+        <div class="sec-title" data-i18n="cs.upsell.title">업셀링 타깃 매트릭스</div>
+        <div style="font-size:11px;color:#9ca3af;margin-bottom:10px" data-i18n="cs.upsell.sub">현장별 미활성 모듈 중 도입 가능성이 높은 항목</div>
+        <div id="upsell-matrix"></div>
+      </div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div class="sec-title" style="margin:0;border:none;padding:0" data-i18n="cs.opp.title">기회탐지 카드</div>
+          <span style="font-size:11px;color:#9ca3af" data-i18n="cs.opp.sub">우선순위 순</span>
+        </div>
+        <div id="opportunity-list"></div>
+      </div>
+    </div>
+
+    <!-- 라이프사이클 알림 -->
+    <div class="card mb14">
+      <div class="sec-title" data-i18n="cs.lifecycle.title">라이프사이클 알림</div>
+      <div id="lifecycle-list"></div>
+    </div>
+
+    <!-- 운영 액션 큐 -->
+    <div class="card mb14">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div class="sec-title" style="margin:0;border:none;padding:0" data-i18n="cs.aq.title">운영 액션 큐</div>
+        <div class="filters" id="action-filter-btns">
+          <button class="filter-btn active" onclick="filterActions('전체',this)" data-i18n="cs.aq.f.all">전체</button>
+          <button class="filter-btn" onclick="filterActions('미확인',this)" data-i18n="cs.aq.f.unconfirmed">미확인</button>
+          <button class="filter-btn" onclick="filterActions('조치 중',this)" data-i18n="cs.aq.f.inprogress">조치 중</button>
+          <button class="filter-btn" onclick="filterActions('확인 완료',this)" data-i18n="cs.aq.f.done">완료</button>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th data-i18n="cs.aq.th.project">프로젝트명</th>
+            <th data-i18n="cs.aq.th.action">액션 유형</th>
+            <th data-i18n="cs.aq.th.time">발생 시각</th>
+            <th data-i18n="cs.aq.th.owner">담당자</th>
+            <th style="text-align:center" data-i18n="cs.aq.th.status">상태</th>
+            <th data-i18n="cs.aq.th.memo">메모</th>
+          </tr>
+        </thead>
+        <tbody id="action-queue-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ====== ORG PAGE ====== -->
+  <div id="page-org" class="page">
+    <div class="page-header" style="display:block">
+      <h2 class="page-title">삼성물산 건설부문</h2>
+      <p class="page-sub">조직 단위 프로젝트 운영 현황 및 사용자 참여도 통합 관리</p>
+    </div>
+
+    <div class="section-hd"><span style="font-size:16px">📊</span><div><div class="section-hd-title" data-i18n="org.overview.hd.title">조직 현황</div><div class="section-hd-sub" data-i18n="org.overview.hd.sub">전체 프로젝트 · 사용자 · 건강도 요약</div></div></div>
+
+    <div class="grid-4" id="org-kpi-grid">
+      <div class="metric-card" style="border-top-color:#4f46e5;cursor:pointer;transition:box-shadow 0.15s" onclick="openOrgDetailModal('all')" onmouseover="this.style.boxShadow='0 4px 12px rgba(79,70,229,0.2)'" onmouseout="this.style.boxShadow=''">
+        <div class="metric-top"><div><div class="metric-label" data-i18n-org-kpi="0">전체 프로젝트</div><div class="metric-value">14개</div><div class="metric-sub" data-i18n-org-kpi-sub="0">클릭하여 상세보기</div></div><div class="metric-icon">🏗️</div></div>
+      </div>
+      <div class="metric-card" style="border-top-color:#059669;cursor:pointer;transition:box-shadow 0.15s" onclick="openOrgDetailModal('active')" onmouseover="this.style.boxShadow='0 4px 12px rgba(5,150,105,0.2)'" onmouseout="this.style.boxShadow=''">
+        <div class="metric-top"><div><div class="metric-label" data-i18n-org-kpi="1">활성 프로젝트</div><div class="metric-value">11개</div><div class="metric-sub" data-i18n-org-kpi-sub="1">계약 프로젝트 수 기준 · 클릭하여 상세보기</div></div><div class="metric-icon">✅</div></div>
+      </div>
+      <div class="metric-card" style="border-top-color:#2563eb;cursor:pointer;transition:box-shadow 0.15s" onclick="openOrgDetailModal('users')" onmouseover="this.style.boxShadow='0 4px 12px rgba(37,99,235,0.2)'" onmouseout="this.style.boxShadow=''">
+        <div class="metric-top"><div><div class="metric-label" data-i18n-org-kpi="2">전체 사용자</div><div class="metric-value">134명</div><div class="metric-sub" data-i18n-org-kpi-sub="2">클릭하여 상세보기</div></div><div class="metric-icon">👥</div></div>
+      </div>
+      <div class="metric-card" style="border-top-color:#d97706;cursor:pointer;transition:box-shadow 0.15s" onclick="openOrgDetailModal('health')" onmouseover="this.style.boxShadow='0 4px 12px rgba(217,119,6,0.2)'" onmouseout="this.style.boxShadow=''">
+        <div class="metric-top"><div><div class="metric-label" data-i18n-org-kpi="3">조직 평균 건강도</div><div class="metric-value">71점</div><div class="metric-sub" data-i18n-org-kpi-sub="3">클릭하여 상세보기</div></div><div class="metric-icon">📊</div></div>
+      </div>
+    </div>
+
+    <div class="section-hd" style="border-left-color:#059669"><span style="font-size:16px">🔧</span><div><div class="section-hd-title" data-i18n="org.platform.hd.title">플랫폼 활용 현황</div><div class="section-hd-sub" data-i18n="org.platform.hd.sub">기능별 사용현황 · 프로젝트별 고급 기능 사용 여부</div></div></div>
+
+    <div class="card mb14">
+      <div class="sec-title" data-i18n="org.feature.title">기능별 사용현황</div>
+      <div style="display:flex;align-items:center;gap:24px">
+        <div style="width:170px;flex-shrink:0"><canvas id="adoption-donut" height="170"></canvas></div>
+        <div style="flex:1" id="adoption-bars"></div>
+      </div>
+    </div>
+
+    <div class="section-hd" style="border-left-color:#2563eb"><span style="font-size:16px">📋</span><div><div class="section-hd-title" data-i18n="org.contract.hd.title">계약 현황</div><div class="section-hd-sub" data-i18n="org.contract.hd.sub">엔터프라이즈 플랜 · 활성 프로젝트 현황</div></div></div>
+
+    <div class="card mb14">
+      <div class="sec-title" data-i18n="org.contract.title">엔터프라이즈 계약 현황</div>
+      <div id="contract-grid"></div>
+    </div>
+
+    <div class="card mb14">
+      <div class="sec-title" data-i18n="org.featuretable.title">프로젝트별 고급 기능 활용 현황</div>
+      <table>
+        <thead>
+          <tr><th>프로젝트</th><th style="text-align:center">BIM</th><th style="text-align:center">도면</th><th style="text-align:center">ESS</th><th style="text-align:center">실내360</th><th style="text-align:center">드론360</th><th style="text-align:center">타임랩스</th></tr>
+        </thead>
+        <tbody id="feature-table-body"></tbody>
+      </table>
+    </div>
+
+    <div class="section-hd" style="border-left-color:#d97706"><span style="font-size:16px">👥</span><div><div class="section-hd-title" data-i18n="org.users.hd.title">사용자 접속 현황</div><div class="section-hd-sub" data-i18n="org.users.hd.sub">프로젝트별 · 권한별 · 기간별 접속 히스토리</div></div></div>
+
+    <!-- ====== 사용자 접속 히스토리 ====== -->
+    <div class="card mb14">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <div class="sec-title" style="margin:0;border:none;padding:0" data-i18n="org.history.title">사용자 접속 히스토리</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <select id="hist-filter-project" onchange="renderHistory()" style="font-size:11px;padding:4px 8px;border:1px solid #e5e7eb;border-radius:6px;color:#374151;font-family:inherit;background:#fff">
+            <option value="전체">전체 프로젝트</option>
+            <option value="힐스테이트 광교">힐스테이트 광교</option>
+            <option value="판교 물류센터">판교 물류센터</option>
+            <option value="LG화학 여수공장">LG화학 여수공장</option>
+            <option value="서울 지하철 9호선">서울 지하철 9호선</option>
+            <option value="인천 신항 개발">인천 신항 개발</option>
+            <option value="현대건설 DMC">현대건설 DMC</option>
+            <option value="포스코 광양제철소">포스코 광양제철소</option>
+          </select>
+          <select id="hist-filter-role" onchange="renderHistory()" style="font-size:11px;padding:4px 8px;border:1px solid #e5e7eb;border-radius:6px;color:#374151;font-family:inherit;background:#fff">
+            <option value="전체">전체 권한</option>
+            <option value="Admin">Admin</option>
+            <option value="Pilot">Pilot</option>
+            <option value="Member">Member</option>
+            <option value="Viewer">Viewer</option>
+          </select>
+          <div class="filters">
+            <button class="filter-btn active" onclick="setHistPeriod(7,this)">7일</button>
+            <button class="filter-btn" onclick="setHistPeriod(14,this)">14일</button>
+            <button class="filter-btn" onclick="setHistPeriod(30,this)">30일</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 히스토리 테이블 -->
+      <table>
+        <thead>
+          <tr>
+            <th>접속 일시</th>
+            <th>이름</th>
+            <th>권한</th>
+            <th>프로젝트 (접속 위치)</th>
+            <th style="text-align:center">기기</th>
+          </tr>
+        </thead>
+        <tbody id="hist-tbody"></tbody>
+      </table>
+      <div id="hist-pagination" style="display:flex;justify-content:center;gap:6px;margin-top:12px"></div>
+    </div>
+  </div>
+
+  <!-- ====== ORG2 PAGE (횟수차감) ====== -->
+  <div id="page-org2" class="page">
+    <div class="page-header" style="display:block">
+      <h2 class="page-title">롯데건설 주택사업본부</h2>
+      <p class="page-sub">횟수차감 계약 기반 프로젝트 운영 현황 및 사용자 참여도 통합 관리</p>
+    </div>
+
+    <div class="section-hd"><span style="font-size:16px">📊</span><div><div class="section-hd-title" data-i18n="org2.overview.hd.title">조직 현황</div><div class="section-hd-sub" data-i18n="org2.overview.hd.sub">전체 프로젝트 · 사용자 · 건강도 요약</div></div></div>
+
+    <div class="grid-4" id="org2-kpi-grid">
+      <div class="metric-card" style="border-top-color:#4f46e5;cursor:pointer;transition:box-shadow 0.15s" onclick="openOrgDetailModal('all')" onmouseover="this.style.boxShadow='0 4px 12px rgba(79,70,229,0.2)'" onmouseout="this.style.boxShadow=''">
+        <div class="metric-top"><div><div class="metric-label" data-i18n-org2-kpi="0">전체 프로젝트</div><div class="metric-value">12개</div><div class="metric-sub" data-i18n-org2-kpi-sub="0">클릭하여 상세보기</div></div><div class="metric-icon">🏗️</div></div>
+      </div>
+      <div class="metric-card" style="border-top-color:#059669;cursor:pointer;transition:box-shadow 0.15s" onclick="openOrgDetailModal('active')" onmouseover="this.style.boxShadow='0 4px 12px rgba(5,150,105,0.2)'" onmouseout="this.style.boxShadow=''">
+        <div class="metric-top"><div><div class="metric-label" data-i18n-org2-kpi="1">활성 프로젝트</div><div class="metric-value">9개</div><div class="metric-sub" data-i18n-org2-kpi-sub="1">전체의 75% · 클릭하여 상세보기</div></div><div class="metric-icon">✅</div></div>
+      </div>
+      <div class="metric-card" style="border-top-color:#2563eb;cursor:pointer;transition:box-shadow 0.15s" onclick="openOrgDetailModal('users')" onmouseover="this.style.boxShadow='0 4px 12px rgba(37,99,235,0.2)'" onmouseout="this.style.boxShadow=''">
+        <div class="metric-top"><div><div class="metric-label" data-i18n-org2-kpi="2">전체 사용자</div><div class="metric-value">98명</div><div class="metric-sub" data-i18n-org2-kpi-sub="2">클릭하여 상세보기</div></div><div class="metric-icon">👥</div></div>
+      </div>
+      <div class="metric-card" style="border-top-color:#d97706;cursor:pointer;transition:box-shadow 0.15s" onclick="openOrgDetailModal('health')" onmouseover="this.style.boxShadow='0 4px 12px rgba(217,119,6,0.2)'" onmouseout="this.style.boxShadow=''">
+        <div class="metric-top"><div><div class="metric-label" data-i18n-org2-kpi="3">조직 평균 건강도</div><div class="metric-value">68점</div><div class="metric-sub" data-i18n-org2-kpi-sub="3">클릭하여 상세보기</div></div><div class="metric-icon">📊</div></div>
+      </div>
+    </div>
+
+    <div class="section-hd" style="border-left-color:#059669"><span style="font-size:16px">🔧</span><div><div class="section-hd-title" data-i18n="org2.platform.hd.title">플랫폼 활용 현황</div><div class="section-hd-sub" data-i18n="org2.platform.hd.sub">기능별 사용현황 · 프로젝트별 고급 기능 사용 여부</div></div></div>
+
+    <div class="card mb14">
+      <div class="sec-title" data-i18n="org2.feature.title">기능별 사용현황</div>
+      <div style="display:flex;align-items:center;gap:24px">
+        <div style="width:170px;flex-shrink:0"><canvas id="org2-adoption-donut" height="170"></canvas></div>
+        <div style="flex:1" id="org2-adoption-bars"></div>
+      </div>
+    </div>
+
+    <div class="section-hd" style="border-left-color:#2563eb"><span style="font-size:16px">📋</span><div><div class="section-hd-title" data-i18n="org2.contract.hd.title">계약 현황</div><div class="section-hd-sub" data-i18n="org2.contract.hd.sub">횟수차감 플랜 · 프로젝트별 사용 현황 · 종합 분포</div></div></div>
+
+    <!-- 횟수차감 계약 현황 -->
+    <div class="card mb14">
+      <div class="sec-title" data-i18n="org2.contract.title">횟수차감 계약 현황</div>
+      <div id="org2-contract-summary" style="margin-bottom:16px"></div>
+      <div id="org2-contract-usage-label" style="font-size:12px;font-weight:600;color:#374151;margin-bottom:10px">프로젝트별 사용 현황</div>
+      <div id="org2-contract-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px"></div>
+    </div>
+
+    <div class="card mb14">
+      <div class="sec-title" data-i18n="org2.featuretable.title">프로젝트별 고급 기능 활용 현황</div>
+      <table>
+        <thead>
+          <tr><th>프로젝트</th><th style="text-align:center">BIM</th><th style="text-align:center">도면</th><th style="text-align:center">ESS</th><th style="text-align:center">실내360</th><th style="text-align:center">드론360</th><th style="text-align:center">타임랩스</th></tr>
+        </thead>
+        <tbody id="org2-feature-table-body"></tbody>
+      </table>
+    </div>
+
+    <div class="section-hd" style="border-left-color:#d97706"><span style="font-size:16px">👥</span><div><div class="section-hd-title" data-i18n="org2.users.hd.title">사용자 접속 현황</div><div class="section-hd-sub" data-i18n="org2.users.hd.sub">최근 접속 이력 요약 (최근 10건)</div></div></div>
+
+    <!-- 사용자 접속 히스토리 요약 -->
+    <div class="card mb14">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <div class="sec-title" style="margin:0;border:none;padding:0" data-i18n="org2.history.title">사용자 접속 히스토리 요약</div>
+        <span style="font-size:11px;color:#9ca3af" data-i18n="org2.history.sub">최근 10건</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>접속 일시</th>
+            <th>이름</th>
+            <th>권한</th>
+            <th>프로젝트 (접속 위치)</th>
+            <th style="text-align:center">기기</th>
+          </tr>
+        </thead>
+        <tbody id="org2-hist-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ====== LANGUAGE ======
+let currentLang = 'ko';
+function t(ko, en) { return currentLang === 'ko' ? ko : en; }
+const TYPE_EN   = {'아파트':'Apartment','물류':'Logistics','플랜트':'Plant','토목':'Civil','택지개발':'Land Dev.'};
+const FEAT_EN   = {'지도보기':'Map View','360보기':'360 View','도면열람':'Drawing View','이슈등록':'Issue Log','BIM':'BIM','ESS':'ESS','실내360':'Indoor 360','리포트':'Reports','소스포토':'Source Photos','드론 360':'Drone 360','전경사진':'Aerial Photo','실내 360':'Indoor 360','타임랩스':'Timelapse'};
+const STATUS_EN = {'미해결':'Open','진행 중':'In Progress','완료':'Done','조치 중':'In Progress','확인 완료':'Confirmed','미확인':'Unconfirmed'};
+const PRIORITY_EN = {'높음':'High','중간':'Mid','낮음':'Low'};
+const PIPE_EN   = {'후보 발굴':'Discovery','인터뷰 요청':'Interview','콘텐츠 제작':'Content','세일즈킷 반영':'Sales Kit'};
+function tl(map, key) { return currentLang === 'en' ? (map[key] || key) : key; }
+function ty(type) { return tl(TYPE_EN, type); }
+function daysAgoText(days) { return currentLang === 'en' ? (days === 1 ? '1 day ago' : `${days} days ago`) : `${days}일 전`; }
+function tf(feat) { return tl(FEAT_EN, feat); }
+
+function applyLangStatic() {
+  const nav = document.querySelectorAll('.nav-tab');
+  const navLabels = currentLang === 'ko'
+    ? ['🏗️ 현장 대시보드','🎧 CS 팀 대시보드','🏢 조직 관리자','📋 조직 관리자 (횟수차감)']
+    : ['🏗️ Field Dashboard','🎧 CS Dashboard','🏢 Org Admin','📋 Org Admin (Credits)'];
+  nav.forEach((btn,i) => { if(navLabels[i]) btn.textContent = navLabels[i]; });
+  document.getElementById('lang-btn').textContent = currentLang === 'ko' ? 'EN' : '한';
+  document.title = t('플랫폼 사용량 대시보드','Platform Usage Dashboard');
+
+  // Field page static text
+  document.querySelector('#page-field .page-title').textContent = t('힐스테이트 광교 현장','Hillstate Gwangyo Site');
+  document.querySelector('#page-field .page-sub').textContent = t('프로젝트 시작일: 2024-03-15 · 최근 업로드: 2025-04-23 14:32','Project Start: 2024-03-15 · Last Upload: 2025-04-23 14:32');
+
+  // CS page
+  document.querySelector('#page-cs .page-title').textContent = t('CS 팀 모니터링','CS Team Monitoring');
+  document.querySelector('#page-cs .page-sub').innerHTML = t('프로젝트 건강도 모니터링 및 비활성 현장 관리 &nbsp;·&nbsp; <span style="color:#4f46e5;font-weight:500">행 클릭 시 상세 보기</span>','Project health monitoring &nbsp;·&nbsp; <span style="color:#4f46e5;font-weight:500">Click row for details</span>');
+
+  // Org page
+  document.querySelector('#page-org .page-title').textContent = t('삼성물산 건설부문','Samsung C&T Construction');
+  document.querySelector('#page-org .page-sub').textContent = t('조직 단위 프로젝트 운영 현황 및 사용자 참여도 통합 관리','Organization-level project & user engagement management');
+
+  // Org2 page
+  document.querySelector('#page-org2 .page-title').textContent = t('롯데건설 주택사업본부','Lotte E&C Housing Division');
+  document.querySelector('#page-org2 .page-sub').textContent = t('횟수차감 계약 기반 프로젝트 운영 현황 및 사용자 참여도 통합 관리','Credit-based contract project & user engagement management');
+
+  // Update period label
+  const lbl = document.getElementById('upload-period-label');
+  if(lbl) lbl.textContent = t('최근 6개월','Last 6 months');
+
+  // Section headers via data-i18n
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    const map = {
+      'field.kpi.hd.title': t('핵심 지표','Key Metrics'),
+      'field.kpi.hd.sub': t('누적 데이터 및 현황 요약 · 각 항목 클릭 시 상세보기','Cumulative data summary · Click each item for details'),
+      'field.upload.hd.title': t('업로드 현황','Upload Status'),
+      'field.upload.hd.sub': t('플랜 정보 및 최근 업로드 이력','Plan info and recent upload history'),
+      'field.analysis.hd.title': t('사용 분석','Usage Analysis'),
+      'field.analysis.hd.sub': t('기간별 업로드 추이 · 사용자 활동 · 기능 사용량','Upload trends · User activity · Feature usage'),
+      'field.upload.plan.title': t('업로드 플랜','Upload Plan'),
+      'field.upload.history.title': t('최근 업로드 이력','Recent Upload History'),
+      'field.upload.monthly.title': t('월별 소스포토 업로드','Monthly Source Photo Uploads'),
+      'field.activity.title': t('30일 사용자 활동량','30-Day User Activity'),
+      'field.feature.title': t('주요 기능 사용량','Feature Usage'),
+      'field.plan.pro.name': t('Pro 플랜','Pro Plan'),
+      'field.plan.pro.sub': t('무제한 업로드','Unlimited Uploads'),
+      'field.plan.basic.name': t('Basic 플랜','Basic Plan'),
+      'field.plan.basic.sub': t('월 2회 업로드','2 uploads/month'),
+      'field.plan.current': t('현재 플랜','Current Plan'),
+      'cs.proj.hd.title': t('프로젝트 현황','Project Status'),
+      'cs.proj.hd.sub': t('전체 프로젝트 건강도 모니터링 · 비활성 현장 알림','Project health monitoring · Inactive site alerts'),
+      'cs.upload.hd.title': t('업로드 분석','Upload Analysis'),
+      'cs.upload.hd.sub': t('전체 프로젝트 월간 소스포토 업로드 빈도','Monthly source photo upload frequency across all projects'),
+      'cs.mkt.hd.title': t('마케팅 인텔리전스','Marketing Intelligence'),
+      'cs.mkt.hd.sub': t('Use Case 파이프라인 · 업셀링 기회 · 라이프사이클 알림','Use Case Pipeline · Upsell Opportunities · Lifecycle Alerts'),
+      'cs.upload.chart.title': t('소스포토 월간 업로드 빈도 (전체 프로젝트)','Monthly Source Photo Uploads (All Projects)'),
+      'cs.upload.tab.12': t('12개월','12mo'),
+      'cs.upload.tab.6':  t('6개월','6mo'),
+      'cs.kpi0.label': t('전체 프로젝트','All Projects'),
+      'cs.kpi1.label': t('정상 운영','Active'),
+      'cs.kpi2.label': t('주의 필요','Caution'),
+      'cs.kpi3.label': t('즉시 대응','Critical'),
+      'cs.kpi.sub': t('클릭하여 상세보기','Click for details'),
+      'cs.health.title': t('프로젝트 건강도 현황','Project Health Status'),
+      'cs.filter.all': t('전체','All'),
+      'cs.filter.active': t('정상','Normal'),
+      'cs.filter.caution': t('주의','Caution'),
+      'cs.filter.warning': t('경고','Warning'),
+      'cs.filter.critical': t('위험','Critical'),
+      'cs.th.project': t('프로젝트','Project'),
+      'cs.th.type': t('유형','Type'),
+      'cs.th.health': t('건강도','Health'),
+      'cs.th.lastupload': t('최근 업로드','Last Upload'),
+      'cs.th.users': t('사용자','Users'),
+      'cs.th.plan': t('계약','Plan'),
+      'cs.inactive.title': t('장기 미업로드 현장','Long Inactive Sites'),
+      'cs.mkt.title': t('마케팅 인텔리전스','Marketing Intelligence'),
+      'cs.mkt.f.all': t('전체','All'),
+      'cs.mkt.f.progress': t('공정사진','Progress'),
+      'cs.mkt.f.ortho': t('정사사진','Ortho'),
+      'cs.mkt.kpi0.label': t('파이프라인 프로젝트','Pipeline Projects'),
+      'cs.mkt.kpi0.sub': t('진행 중인 Use Case','Active Use Cases'),
+      'cs.mkt.kpi1.label': t('이번달 인터뷰','Monthly Interviews'),
+      'cs.mkt.kpi1.sub': t('목표 대비 달성','vs. Target'),
+      'cs.mkt.kpi2.label': t('Success Story 완료','Stories Completed'),
+      'cs.mkt.kpi2.sub': t('누적 완성 사례','Cumulative'),
+      'cs.mkt.kpi3.label': t('업셀링 기회','Upsell Opps.'),
+      'cs.mkt.kpi3.sub': t('미활성 고가치 모듈','Inactive high-value'),
+      'cs.pipeline.title': t('Use Case 파이프라인','Use Case Pipeline'),
+      'cs.upsell.title': t('업셀링 타깃 매트릭스','Upsell Target Matrix'),
+      'cs.upsell.sub': t('현장별 미활성 모듈 중 도입 가능성이 높은 항목','High-potential inactive modules per site'),
+      'cs.opp.title': t('기회탐지 카드','Opportunity Cards'),
+      'cs.opp.sub': t('우선순위 순','By priority'),
+      'cs.lifecycle.title': t('라이프사이클 알림','Lifecycle Alerts'),
+      'cs.aq.title': t('운영 액션 큐','Action Queue'),
+      'cs.aq.f.all': t('전체','All'),
+      'cs.aq.f.unconfirmed': t('미확인','Unconfirmed'),
+      'cs.aq.f.inprogress': t('조치 중','In Progress'),
+      'cs.aq.f.done': t('완료','Done'),
+      'cs.aq.th.project': t('프로젝트명','Project'),
+      'cs.aq.th.action': t('액션 유형','Action Type'),
+      'cs.aq.th.time': t('발생 시각','Time'),
+      'cs.aq.th.owner': t('담당자','Owner'),
+      'cs.aq.th.status': t('상태','Status'),
+      'cs.aq.th.memo': t('메모','Memo'),
+      'org.overview.hd.title': t('조직 현황','Organization Overview'),
+      'org.overview.hd.sub': t('전체 프로젝트 · 사용자 · 건강도 요약','All projects · Users · Health summary'),
+      'org.platform.hd.title': t('플랫폼 활용 현황','Platform Usage'),
+      'org.platform.hd.sub': t('기능별 사용현황 · 프로젝트별 고급 기능 사용 여부','Feature usage · Advanced features by project'),
+      'org.contract.hd.title': t('계약 현황','Contract Status'),
+      'org.contract.hd.sub': t('엔터프라이즈 플랜 · 활성 프로젝트 현황','Enterprise Plan · Active project status'),
+      'org.users.hd.title': t('사용자 접속 현황','User Access'),
+      'org.users.hd.sub': t('프로젝트별 · 권한별 · 기간별 접속 히스토리','Access history by project · role · period'),
+      'org.feature.title': t('기능별 사용현황','Feature Usage'),
+      'org.contract.title': t('엔터프라이즈 계약 현황','Enterprise Contract Status'),
+      'org.featuretable.title': t('프로젝트별 고급 기능 활용 현황','Advanced Feature Usage by Project'),
+      'org.history.title': t('사용자 접속 히스토리','User Access History'),
+      'org2.overview.hd.title': t('조직 현황','Organization Overview'),
+      'org2.overview.hd.sub': t('전체 프로젝트 · 사용자 · 건강도 요약','All projects · Users · Health summary'),
+      'org2.platform.hd.title': t('플랫폼 활용 현황','Platform Usage'),
+      'org2.platform.hd.sub': t('기능별 사용현황 · 프로젝트별 고급 기능 사용 여부','Feature usage · Advanced features by project'),
+      'org2.contract.hd.title': t('계약 현황','Contract Status'),
+      'org2.contract.hd.sub': t('횟수차감 플랜 · 프로젝트별 사용 현황 · 종합 분포','Credit Plan · Per-project usage · Overall distribution'),
+      'org2.users.hd.title': t('사용자 접속 현황','User Access'),
+      'org2.users.hd.sub': t('최근 접속 이력 요약 (최근 10건)','Recent access summary (last 10)'),
+      'org2.feature.title': t('기능별 사용현황','Feature Usage'),
+      'org2.contract.title': t('횟수차감 계약 현황','Credit Contract Status'),
+      'org2.featuretable.title': t('프로젝트별 고급 기능 활용 현황','Advanced Feature Usage by Project'),
+      'org2.history.title': t('사용자 접속 히스토리 요약','User Access History Summary'),
+      'org2.history.sub': t('최근 10건','Last 10'),
+      'photo.charge.summary': t('사용 14회 / 계약 30회 · 잔여 16회','Used 14 / Contract 30 · Remaining 16'),
+      'photo.type.title': t('데이터 유형별 분포','Data Type Distribution'),
+      'photo.history.title': t('월별 업로드 이력','Monthly Upload History'),
+      'data.total.label': t('전체 사용 용량','Total Storage Used'),
+    };
+    if(map[key] !== undefined) el.textContent = map[key];
+  });
+
+  // Upload history table headers
+  const uhTh = document.querySelectorAll('#page-field .card table thead tr th');
+  if(uhTh.length) {
+    const hdrs = t(['날짜','업로더','유형','장수'],['Date','Uploader','Type','Count']);
+    uhTh.forEach((th,i) => { if(hdrs[i]) th.textContent = hdrs[i]; });
+  }
+  // CS table headers
+  const csTh = document.querySelectorAll('#cs-tbody').length ? document.querySelector('#cs-tbody').closest('table').querySelectorAll('thead th') : [];
+  if(csTh.length) {
+    const hdrs = t(['프로젝트','유형','건강도','최근 업로드','사용자','계약','CS'],['Project','Type','Health','Last Upload','Users','Plan','CS']);
+    csTh.forEach((th,i) => { if(hdrs[i]) th.textContent = hdrs[i]; });
+  }
+  // Feature table headers org
+  const ftTh = document.querySelectorAll('#feature-table-body').length ? document.querySelector('#feature-table-body').closest('table').querySelectorAll('thead th') : [];
+  if(ftTh.length) {
+    const hdrs = t(['프로젝트','BIM','도면','ESS','실내360','드론360','타임랩스'],['Project','BIM','Drawing','ESS','Indoor360','Drone360','Timelapse']);
+    ftTh.forEach((th,i) => { if(hdrs[i]) th.textContent = hdrs[i]; });
+  }
+  // Feature table headers org2
+  const ft2Th = document.querySelectorAll('#org2-feature-table-body').length ? document.querySelector('#org2-feature-table-body').closest('table').querySelectorAll('thead th') : [];
+  if(ft2Th.length) {
+    const hdrs = t(['프로젝트','BIM','도면','ESS','실내360','드론360','타임랩스'],['Project','BIM','Drawing','ESS','Indoor360','Drone360','Timelapse']);
+    ft2Th.forEach((th,i) => { if(hdrs[i]) th.textContent = hdrs[i]; });
+  }
+  // History table headers org
+  const htTh = document.querySelectorAll('#hist-tbody').length ? document.querySelector('#hist-tbody').closest('table').querySelectorAll('thead th') : [];
+  if(htTh.length) {
+    const hdrs = t(['접속 일시','이름','권한','프로젝트 (접속 위치)','기기'],['Access Time','Name','Role','Project (Location)','Device']);
+    htTh.forEach((th,i) => { if(hdrs[i]) th.textContent = hdrs[i]; });
+  }
+  // History table headers org2
+  const ht2Th = document.querySelectorAll('#org2-hist-tbody').length ? document.querySelector('#org2-hist-tbody').closest('table').querySelectorAll('thead th') : [];
+  if(ht2Th.length) {
+    const hdrs = t(['접속 일시','이름','권한','프로젝트 (접속 위치)','기기'],['Access Time','Name','Role','Project (Location)','Device']);
+    ht2Th.forEach((th,i) => { if(hdrs[i]) th.textContent = hdrs[i]; });
+  }
+  // Org dropdown options
+  const projSel = document.getElementById('hist-filter-project');
+  if(projSel) projSel.options[0].text = t('전체 프로젝트','All Projects');
+  const roleSel = document.getElementById('hist-filter-role');
+  if(roleSel) {
+    roleSel.options[0].text = t('전체 권한','All Roles');
+    Array.from(roleSel.options).slice(1).forEach(o => { o.text = o.value; });
+  }
+  // Filter buttons in CS page
+  document.querySelectorAll('#page-cs .filter-btn').forEach(btn => {
+    const map = {'all':t('전체','All'),'active':t('정상','Normal'),'caution':t('주의','Caution'),'warning':t('경고','Warning'),'critical':t('위험','Critical')};
+    const cb = btn.getAttribute('onclick');
+    if(cb && cb.includes("filterCS(")) {
+      const m = cb.match(/'([^']+)'/);
+      if(m && map[m[1]]) btn.textContent = map[m[1]];
+    }
+  });
+  // Period buttons
+  document.querySelectorAll('.filter-btn[onclick*="setHistPeriod"]').forEach(btn => {
+    const cb = btn.getAttribute('onclick');
+    const m = cb && cb.match(/setHistPeriod\((\d+)/);
+    if(m) {
+      const n = parseInt(m[1]);
+      btn.textContent = t({7:'7일',14:'14일',30:'30일'}[n], {7:'7d',14:'14d',30:'30d'}[n]);
+    }
+  });
+  // Upload history rows - retranslate type tags
+  const rows = document.querySelectorAll('#page-field .card table tbody tr td:nth-child(3) .tag');
+  rows.forEach(tag => {
+    const koText = tag.getAttribute('data-ko') || tag.textContent;
+    tag.setAttribute('data-ko', koText);
+    tag.textContent = tf(koText);
+  });
+  // Mkt filter buttons
+  const mktFilterMap = {'전체':t('전체','All'),'BIM':'BIM','ESS':'ESS','360':'360','공정사진':t('공정사진','Progress'),'정사사진':t('정사사진','Ortho'),'Drawing':'Drawing'};
+  document.querySelectorAll('.mkt-filter').forEach(btn => {
+    const cb = btn.getAttribute('onclick');
+    const m = cb && cb.match(/'([^']+)'/);
+    if(m && mktFilterMap[m[1]]) btn.textContent = mktFilterMap[m[1]];
+  });
+  // Action filter buttons
+  document.querySelectorAll('#action-filter-btns .filter-btn').forEach(btn => {
+    const cb = btn.getAttribute('onclick');
+    const m = cb && cb.match(/'([^']+)'/);
+    if(m) {
+      const map = {'전체':t('전체','All'),'미확인':t('미확인','Unconfirmed'),'조치 중':t('조치 중','In Progress'),'확인 완료':t('확인 완료','Confirmed')};
+      if(map[m[1]]) btn.textContent = map[m[1]];
+    }
+  });
+  // User modal filter buttons
+  document.querySelectorAll('#user-modal-filters .filter-btn').forEach(btn => {
+    const cb = btn.getAttribute('onclick');
+    const m = cb && cb.match(/'([^']+)'/);
+    if(m) {
+      const map = {'전체':t('전체','All'),'Admin':'Admin','Pilot':'Pilot','Member':'Member','Viewer':'Viewer'};
+      if(map[m[1]]) btn.textContent = map[m[1]];
+    }
+  });
+  // Issue modal filter buttons
+  document.querySelectorAll('#issue-modal-filters .filter-btn').forEach(btn => {
+    const cb = btn.getAttribute('onclick');
+    const m = cb && cb.match(/'([^']+)'/);
+    if(m) {
+      const map = {'전체':t('전체 87','All 87'),'미해결':t('미해결 23','Open 23'),'진행 중':t('진행 중 31','In Progress 31'),'완료':t('완료 33','Done 33')};
+      if(map[m[1]]) btn.textContent = map[m[1]];
+    }
+  });
+  // User modal static headers
+  const umTh = document.querySelector('#user-modal-overlay table thead tr');
+  if(umTh) umTh.innerHTML = `<th>${t('이름','Name')}</th><th>${t('권한','Role')}</th><th>${t('최근 접속','Last Access')}</th><th>${t('이번달 접속','Monthly')}</th><th>${t('주요 사용 기능','Top Features')}</th><th style="text-align:center">${t('기기','Device')}</th><th style="text-align:center">${t('상태','Status')}</th>`;
+  // Photo modal static
+  const pmH3 = document.querySelector('#photo-modal-overlay .modal-header h3');
+  if(pmH3) pmH3.textContent = t('📸 누적 소스포토 상세','📸 Source Photo Details');
+  // Photo modal charge label
+  const chargeDiv = document.querySelector('#photo-modal-overlay .modal-body > div:nth-child(2) > div:first-child');
+  if(chargeDiv) chargeDiv.innerHTML = t('횟수차감 계약 현황 <span style="font-size:11px;font-weight:400;color:#9ca3af">(소스포토 3,000장당 1회 차감)</span>','Credit Contract Status <span style="font-size:11px;font-weight:400;color:#9ca3af">(1 credit per 3,000 source photos)</span>');
+  // Photo table headers
+  const ptTh = document.querySelector('#photo-modal-tbody')?.closest('table')?.querySelectorAll('thead th');
+  if(ptTh) {
+    const hdrs = t(['월','업로더','유형','장수','용량','횟수'],['Month','Uploader','Type','Count','Size','Credits']);
+    ptTh.forEach((th,i) => { if(hdrs[i]) th.textContent = hdrs[i]; });
+  }
+  // Data modal static
+  const dmH3 = document.querySelector('#data-modal-overlay .modal-header h3');
+  if(dmH3) dmH3.textContent = t('🗄️ 누적 데이터 상세','🗄️ Cumulative Data Details');
+  // Data type breakdown title
+  const dtTitle = document.querySelector('#data-type-breakdown')?.previousElementSibling;
+  if(dtTitle) dtTitle.textContent = t('데이터 유형별 용량','Storage by Data Type');
+  const dmHistTitle = document.querySelector('#data-modal-tbody')?.closest('table')?.previousElementSibling;
+  if(dmHistTitle) dmHistTitle.textContent = t('월별 누적 용량 증가','Monthly Cumulative Growth');
+  // Data table headers
+  const dtTh = document.querySelector('#data-modal-tbody')?.closest('table')?.querySelectorAll('thead th');
+  if(dtTh) {
+    const hdrs = t(['월','추가 용량','누적 용량','증가율'],['Month','Added','Cumulative','Growth']);
+    dtTh.forEach((th,i) => { if(hdrs[i]) th.textContent = hdrs[i]; });
+  }
+  // Issue modal static
+  const imH3 = document.querySelector('#issue-modal-overlay .modal-header h3');
+  if(imH3) imH3.textContent = t('⚠️ 이슈 현황 상세','⚠️ Issue Details');
+  const itTh = document.querySelector('#issue-modal-tbody')?.closest('table')?.querySelectorAll('thead th');
+  if(itTh) {
+    const hdrs = t(['#','이슈 내용','유형','등록자','등록일','우선순위','상태'],['#','Issue','Type','Reporter','Date','Priority','Status']);
+    itTh.forEach((th,i) => { if(hdrs[i]) th.textContent = hdrs[i]; });
+  }
+  // Issue KPI labels
+  const iKpis = document.querySelectorAll('#issue-modal-overlay .modal-body > div:first-child > div');
+  const iKpiLabels = t(['미해결','진행 중','완료','해결률'],['Open','In Progress','Done','Resolution']);
+  iKpis.forEach((div, i) => {
+    const lbl = div.querySelector('div:first-child');
+    if(lbl && iKpiLabels[i]) lbl.textContent = iKpiLabels[i];
+  });
+  // Main modal sec-titles
+  const mainModal = document.getElementById('modal');
+  if(mainModal) {
+    const secTitles = mainModal.querySelectorAll('.sec-title');
+    const labels = t(['건강도 점수 산출 기준','프로젝트 현황','월별 소스포토 업로드 추이'],['Health Score Breakdown','Project Overview','Monthly Source Photo Uploads']);
+    secTitles.forEach((el,i) => { if(labels[i]) el.textContent = labels[i]; });
+    const formula = mainModal.querySelector('.health-formula');
+    if(formula) formula.textContent = t('접속 빈도 40점 + 데이터 업데이트 35점 + 핵심 기능 사용 25점','Access Freq. 40pt + Data Updates 35pt + Feature Usage 25pt');
+    const healthLabel = mainModal.querySelector('.modal-body > div > div:first-child div:first-child');
+    if(healthLabel) healthLabel.textContent = t('종합 건강도','Overall Health');
+    const healthMax = mainModal.querySelector('.modal-body > div > div:first-child div:last-child');
+    if(healthMax) healthMax.textContent = t('/ 100점','/ 100');
+    const csLabel = mainModal.querySelector('.modal-body > div:last-child > div:first-child span:first-child');
+    if(csLabel) csLabel.textContent = t('담당 CS: ','CS: ');
+    const fieldBtn = mainModal.querySelector('.link-btn:first-of-type');
+    if(fieldBtn) fieldBtn.innerHTML = t('🏗️ 현장 대시보드 보기 →','🏗️ View Field Dashboard →');
+    const confirmBtn = mainModal.querySelector('.link-btn:last-of-type');
+    if(confirmBtn) confirmBtn.textContent = t('✓ 확인','✓ Confirm');
+  }
+  // CS detail modal headers
+  const csDtTh = document.querySelector('#cs-detail-tbody')?.closest('table')?.querySelectorAll('thead th');
+  if(csDtTh) {
+    const hdrs = t(['프로젝트','유형','건강도','최근 업로드','사용자','플랜','담당 CS'],['Project','Type','Health','Last Upload','Users','Plan','CS']);
+    csDtTh.forEach((th,i) => { if(hdrs[i]) th.textContent = hdrs[i]; });
+  }
+  // Mkt section title
+  const mktTitle = document.querySelector('.mkt-section-title');
+  if(mktTitle) mktTitle.textContent = t('마케팅 인텔리전스','Marketing Intelligence');
+
+  // Metric value suffix (개/명/점/건) — strip in EN, restore in KO
+  document.querySelectorAll('.metric-value').forEach(el => {
+    if(!el.getAttribute('data-ko-val')) el.setAttribute('data-ko-val', el.textContent);
+    const base = el.getAttribute('data-ko-val');
+    el.textContent = currentLang === 'en' ? base.replace(/[개명점건]$/, '') : base;
+  });
+
+  // Org KPI labels
+  const orgKpiLabels = t(['전체 프로젝트','활성 프로젝트','전체 사용자','조직 평균 건강도'],['All Projects','Active Projects','Total Users','Avg. Org Health']);
+  const orgKpiSubs   = t(['클릭하여 상세보기','계약 프로젝트 수 기준 · 클릭하여 상세보기','클릭하여 상세보기','클릭하여 상세보기'],['Click for details','Based on contracts · Click for details','Click for details','Click for details']);
+  document.querySelectorAll('[data-i18n-org-kpi]').forEach(el => { const i=+el.getAttribute('data-i18n-org-kpi'); el.textContent=orgKpiLabels[i]; });
+  document.querySelectorAll('[data-i18n-org-kpi-sub]').forEach(el => { const i=+el.getAttribute('data-i18n-org-kpi-sub'); el.textContent=orgKpiSubs[i]; });
+  // Org2 KPI labels
+  const org2KpiLabels = t(['전체 프로젝트','활성 프로젝트','전체 사용자','조직 평균 건강도'],['All Projects','Active Projects','Total Users','Avg. Org Health']);
+  const org2KpiSubs   = t(['클릭하여 상세보기','전체의 75% · 클릭하여 상세보기','클릭하여 상세보기','클릭하여 상세보기'],['Click for details','75% of total · Click for details','Click for details','Click for details']);
+  document.querySelectorAll('[data-i18n-org2-kpi]').forEach(el => { const i=+el.getAttribute('data-i18n-org2-kpi'); el.textContent=org2KpiLabels[i]; });
+  document.querySelectorAll('[data-i18n-org2-kpi-sub]').forEach(el => { const i=+el.getAttribute('data-i18n-org2-kpi-sub'); el.textContent=org2KpiSubs[i]; });
+
+  // Org2 contract usage label
+  const usgLbl = document.getElementById('org2-contract-usage-label');
+  if(usgLbl) usgLbl.textContent = t('프로젝트별 사용 현황','Per-Project Usage');
+
+  // CS KPI labels (dynamic - update via re-render, but static text here)
+  const csKpiCards = document.querySelectorAll('#page-cs .metric-card');
+  const csKpiLabels = t(['전체 프로젝트','정상 운영','주의 필요','즉시 대응'],['All Projects','Active','Caution','Critical']);
+  const csKpiSubs   = t(['클릭하여 상세보기','클릭하여 상세보기','클릭하여 상세보기','클릭하여 상세보기'],['Click for details','Click for details','Click for details','Click for details']);
+  csKpiCards.forEach((card,i) => {
+    const lbl = card.querySelector('.metric-label');
+    const sub = card.querySelector('.metric-sub');
+    if(lbl && csKpiLabels[i]) lbl.textContent = csKpiLabels[i];
+    if(sub && csKpiSubs[i]) sub.textContent = csKpiSubs[i];
+  });
+  // CS Mkt KPI labels
+  const mktKpiCards = document.querySelectorAll('#page-cs .grid-4:nth-of-type(2) .metric-card');
+  const mktKpiLabels = t(['파이프라인 프로젝트','이번달 인터뷰','Success Story 완료','업셀링 기회'],['Pipeline Projects','Monthly Interviews','Stories Completed','Upsell Opps.']);
+  const mktKpiSubs   = t(['진행 중인 Use Case','목표 대비 달성','누적 완성 사례','미활성 고가치 모듈'],['Active Use Cases','vs. Target','Cumulative','Inactive high-value']);
+  mktKpiCards.forEach((card,i) => {
+    const lbl = card.querySelector('.metric-label');
+    const sub = card.querySelector('.metric-sub');
+    if(lbl && mktKpiLabels[i]) lbl.textContent = mktKpiLabels[i];
+    if(sub && mktKpiSubs[i]) sub.textContent = mktKpiSubs[i];
+  });
+
+  // CS inactive card title
+  const inactiveTitle = document.querySelector('#inactive-list')?.previousElementSibling;
+  if(inactiveTitle && inactiveTitle.classList.contains('sec-title')) inactiveTitle.textContent = t('장기 미업로드 현장','Long Inactive Sites');
+  // CS project health title
+  const projHealthTitle = document.querySelector('#cs-tbody')?.closest('table')?.previousElementSibling?.previousElementSibling;
+
+  // Opportunity list header
+  const oppHeader = document.querySelector('#opportunity-list')?.previousElementSibling?.querySelector('.sec-title');
+  // Lifecycle title
+  const lcTitle = document.querySelector('#lifecycle-list')?.previousElementSibling;
+  if(lcTitle && lcTitle.classList.contains('sec-title')) lcTitle.textContent = t('라이프사이클 알림','Lifecycle Alerts');
+  // Action queue title
+  const aqTitle = document.querySelector('#action-queue-body')?.closest('table')?.previousElementSibling?.querySelector('.sec-title, div');
+
+  // Field KPI labels
+  const fieldKpiCards = document.querySelectorAll('#page-field .metric-card');
+  if(fieldKpiCards.length >= 4) {
+    [[t('누적 소스포토','Total Source Photos'), t('클릭하여 상세보기','Click for details')],
+     [t('누적 데이터','Total Data'), t('전체 업로드 용량 · 클릭하여 상세보기','Total upload size · Click for details')],
+     [t('미해결 이슈','Open Issues'), t('전체 87건 중 · 클릭하여 상세보기','87 total · Click for details')],
+     [t('활성 사용자','Active Users'), t('최근 30일 · 클릭하여 상세보기','Last 30 days · Click for details')]
+    ].forEach(([lbl,sub], i) => {
+      const card = fieldKpiCards[i];
+      if(!card) return;
+      const l = card.querySelector('.metric-label');
+      const s = card.querySelector('.metric-sub');
+      if(l) l.textContent = lbl;
+      if(s) s.textContent = sub;
+    });
+  }
+}
+
+function reRenderAll() {
+  renderFieldPlanSection(FIELD_DATA[currentFieldProject]);
+  renderCS('all');
+  renderInactive();
+  renderAdoption();
+  renderContracts();
+  renderFeatureTable();
+  renderPipeline();
+  renderUpsellMatrix();
+  renderOpportunities();
+  renderLifecycle();
+  renderActionQueue();
+  renderHistory();
+  renderOrg2Contracts();
+  renderOrg2Adoption();
+  renderOrg2FeatureTable();
+  renderOrg2HistorySummary();
+}
+
+function toggleLang() {
+  currentLang = currentLang === 'ko' ? 'en' : 'ko';
+  reRenderAll();
+  applyLangStatic();
+}
+
+// ====== FIELD PROJECT DATA ======
+const FIELD_DATA = {
+  pro: {
+    name:'힐스테이트 광교', type:'아파트', typeBg:'#4f46e5', plan:'Pro',
+    startDate:'2024-03-15', lastUploadDate:'2025-04-23 14:32',
+    totalPhotos:'18,420장', totalData:'142.3 GB',
+    issuesOpen:'23건', issuesSub:'전체 87건 중 · 클릭하여 상세보기', users:'12명',
+    months:['5월','6월','7월','8월','9월','10월','11월','12월','1월','2월','3월','4월'],
+    uploads:[1200,980,1450,1890,2100,1760,1820,2340,1950,2870,3210,2640],
+    features:{
+      '지도보기':[180,210,270,310,350,300,320,380,290,420,510,445],
+      '360보기': [110,140,180,210,240,200,210,265,190,310,360,320],
+      '도면열람':[90,120,150,170,200,175,180,220,160,270,310,280],
+      '이슈등록':[20,28,35,40,52,43,45,58,38,72,85,74],
+      '리포트':  [5,8,10,12,16,13,12,18,9,24,31,27],
+    },
+    activity:{ labels:['4/1','4/3','4/5','4/7','4/9','4/11','4/13','4/15','4/17','4/19','4/21','4/23'], values:[8,12,6,15,9,11,7,18,14,10,16,13] },
+    uploadHistory:[
+      {date:'04-23', uploader:'김현우 (Admin)', type:'소스포토', count:'240장'},
+      {date:'04-21', uploader:'박지영 (안전팀)',   type:'ESS 장비', count:'—'},
+      {date:'04-18', uploader:'이도현 (측량팀)',   type:'드론 360', count:'180장'},
+      {date:'04-15', uploader:'최서연 (Member)',   type:'도면',     count:'—'},
+      {date:'04-12', uploader:'김현우 (Admin)', type:'소스포토', count:'320장'},
+    ],
+    creditContract: null,
+  },
+  basic: {
+    name:'금호에코델타', type:'택지개발', typeBg:'#059669', plan:'Basic',
+    startDate:'2024-09-01', lastUploadDate:'2025-04-18 09:22',
+    totalPhotos:'3,240장', totalData:'24.6 GB',
+    issuesOpen:'5건', issuesSub:'전체 18건 중 · 클릭하여 상세보기', users:'6명',
+    months:['10월','11월','12월','1월','2월','3월','4월','5월','6월','7월','8월','9월'],
+    uploads:[480,0,620,0,780,890,560,0,0,0,0,0],
+    features:{
+      '지도보기':[65,0,82,0,95,110,88,0,0,0,0,0],
+      '도면열람':[28,0,35,0,42,51,38,0,0,0,0,0],
+      '이슈등록':[8,0,12,0,15,18,11,0,0,0,0,0],
+    },
+    activity:{ labels:['4/2','4/4','4/6','4/8','4/10','4/12','4/14','4/16','4/18','4/20','4/22','4/24'], values:[2,0,4,1,0,3,0,5,2,1,3,0] },
+    uploadHistory:[
+      {date:'04-18', uploader:'이승현 (Admin)', type:'소스포토', count:'560장'},
+      {date:'04-18', uploader:'최민준 (측량팀)',   type:'도면',     count:'—'},
+      {date:'03-12', uploader:'이승현 (Admin)', type:'소스포토', count:'890장'},
+      {date:'02-08', uploader:'이승현 (Admin)', type:'소스포토', count:'780장'},
+      {date:'01-15', uploader:'최민준 (측량팀)',   type:'도면',     count:'—'},
+    ],
+    creditContract:{ total:2, used:1 },
+  },
+};
+let currentFieldProject = 'pro';
+
+function renderFieldPlanSection(data) {
+  const el = document.getElementById('field-plan-section');
+  if (!el) return;
+  if (data.plan === 'Pro') {
+    el.innerHTML = `
+      <div style="display:flex;align-items:center;gap:14px;padding:14px;background:linear-gradient(135deg,#1a1a2e,#2d2b55);border-radius:10px;margin-bottom:10px">
+        <div style="width:40px;height:40px;background:rgba(255,255,255,0.15);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">🚀</div>
+        <div>
+          <div style="font-size:14px;font-weight:700;color:#fff">${t('Pro 플랜','Pro Plan')}</div>
+          <div style="font-size:12px;color:rgba(255,255,255,0.6);margin-top:2px">${t('무제한 업로드','Unlimited Uploads')}</div>
+        </div>
+        <span style="margin-left:auto;background:#4f46e5;color:#fff;border-radius:20px;padding:3px 12px;font-size:11px;font-weight:700">${t('현재 플랜','Current Plan')}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;padding:12px 14px;background:#f9fafb;border-radius:10px;border:1px solid #e5e7eb;opacity:0.5">
+        <div style="width:40px;height:40px;background:#e5e7eb;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">📦</div>
+        <div>
+          <div style="font-size:14px;font-weight:700;color:#374151">${t('Basic 플랜','Basic Plan')}</div>
+          <div style="font-size:12px;color:#9ca3af;margin-top:2px">${t('월 2회 업로드','2 uploads/month')}</div>
+        </div>
+      </div>`;
+  } else {
+    const cc = data.creditContract;
+    const pct = Math.round(cc.used / cc.total * 100);
+    el.innerHTML = `
+      <div style="display:flex;align-items:center;gap:14px;padding:14px;background:linear-gradient(135deg,#1a1a2e,#1e3a5f);border-radius:10px;margin-bottom:10px">
+        <div style="width:40px;height:40px;background:rgba(255,255,255,0.15);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">📦</div>
+        <div>
+          <div style="font-size:14px;font-weight:700;color:#fff">${t('Basic 플랜','Basic Plan')}</div>
+          <div style="font-size:12px;color:rgba(255,255,255,0.6);margin-top:2px">${t('월 2회 업로드 · 소스포토 전용','2 uploads/month · Source photos only')}</div>
+        </div>
+        <span style="margin-left:auto;background:#2563eb;color:#fff;border-radius:20px;padding:3px 12px;font-size:11px;font-weight:700">${t('현재 플랜','Current Plan')}</span>
+      </div>
+      <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:14px 16px;margin-bottom:10px">
+        <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:10px">${t('이번달 업로드 현황','Monthly Upload Status')}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span style="font-size:13px;font-weight:700;color:#2563eb">${cc.used}${t('회 사용','x used')}</span>
+          <span style="font-size:12px;color:#9ca3af">/ ${t('월 계약','Contract')} ${cc.total}${t('회','x')}</span>
+        </div>
+        <div style="background:#bae6fd;border-radius:6px;height:8px;overflow:hidden;margin-bottom:6px">
+          <div style="width:${pct}%;background:#2563eb;height:100%;border-radius:6px"></div>
+        </div>
+        <div style="font-size:11px;color:#0369a1">${t('잔여','Remaining')} ${cc.total - cc.used}${t('회','x')} · ${t('다음 초기화','Resets')} 5${t('월 1일','/1')}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;padding:12px 14px;background:#f9fafb;border-radius:10px;border:1px solid #e5e7eb;opacity:0.5">
+        <div style="width:40px;height:40px;background:#e5e7eb;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">🚀</div>
+        <div>
+          <div style="font-size:14px;font-weight:700;color:#374151">${t('Pro 플랜','Pro Plan')}</div>
+          <div style="font-size:12px;color:#9ca3af;margin-top:2px">${t('무제한 업로드','Unlimited Uploads')}</div>
+        </div>
+      </div>`;
+  }
+}
+
+function switchFieldProject(key) {
+  currentFieldProject = key;
+  const data = FIELD_DATA[key];
+  // Header
+  document.getElementById('field-type-badge').textContent = data.type;
+  document.getElementById('field-type-badge').style.background = data.typeBg;
+  document.getElementById('field-page-title').textContent = t(data.name+' 현장', data.name+' Site');
+  document.getElementById('field-page-dates').innerHTML = t(`프로젝트 시작일: ${data.startDate} &nbsp;·&nbsp; 최근 업로드: ${data.lastUploadDate}`, `Project Start: ${data.startDate} &nbsp;·&nbsp; Last Upload: ${data.lastUploadDate}`);
+  // KPIs
+  document.getElementById('field-kpi-photos').textContent = data.totalPhotos;
+  document.getElementById('field-kpi-data').textContent = data.totalData;
+  document.getElementById('field-kpi-issues').textContent = data.issuesOpen;
+  document.getElementById('field-kpi-issues-sub').textContent = data.issuesSub;
+  document.getElementById('field-kpi-users').textContent = data.users;
+  // Plan section & upload history
+  renderFieldPlanSection(data);
+  document.getElementById('field-upload-history').innerHTML = data.uploadHistory.map(r=>
+    `<tr><td>${r.date}</td><td>${r.uploader}</td><td><span class="tag tag-purple">${r.type}</span></td><td>${r.count}</td></tr>`
+  ).join('');
+  // Update chart globals
+  ALL_MONTHS.length = 0; data.months.forEach(m => ALL_MONTHS.push(m));
+  ALL_UPLOADS.length = 0; data.uploads.forEach(v => ALL_UPLOADS.push(v));
+  Object.keys(ALL_FEATURES).forEach(k => delete ALL_FEATURES[k]);
+  Object.assign(ALL_FEATURES, data.features);
+  activityData.labels = data.activity.labels;
+  activityData.values = data.activity.values;
+  // Re-render charts
+  if (charts.upload) { charts.upload.data.labels=sliceData(ALL_MONTHS,6); charts.upload.data.datasets[0].data=sliceData(ALL_UPLOADS,6); charts.upload.update(); }
+  if (charts.activity) { charts.activity.data.labels=activityData.labels; charts.activity.data.datasets[0].data=activityData.values; charts.activity.update(); }
+  featureMonthIdx = ALL_MONTHS.length - 1;
+  renderFeatureCharts();
+  // Button styles
+  const isPro = key === 'pro';
+  document.getElementById('proj-btn-pro').style.cssText   = `padding:7px 16px;border-radius:8px;border:2px solid ${isPro?'#4f46e5':'#e5e7eb'};background:${isPro?'#4f46e5':'#fff'};color:${isPro?'#fff':'#6b7280'};font-size:12px;font-weight:700;cursor:pointer;font-family:inherit`;
+  document.getElementById('proj-btn-basic').style.cssText = `padding:7px 16px;border-radius:8px;border:2px solid ${!isPro?'#2563eb':'#e5e7eb'};background:${!isPro?'#2563eb':'#fff'};color:${!isPro?'#fff':'#6b7280'};font-size:12px;font-weight:700;cursor:pointer;font-family:inherit`;
+}
+
+// ====== DATA ======
+const ALL_MONTHS  = ['5월','6월','7월','8월','9월','10월','11월','12월','1월','2월','3월','4월'];
+const ALL_UPLOADS = [1200,980,1450,1890,2100,1760,1820,2340,1950,2870,3210,2640];
+const ALL_FEATURES = {
+  '지도보기': [180,210,270,310,350,300,320,380,290,420,510,445],
+  '360보기':  [110,140,180,210,240,200,210,265,190,310,360,320],
+  '도면열람': [90,120,150,170,200,175,180,220,160,270,310,280],
+  '이슈등록': [20,28,35,40,52,43,45,58,38,72,85,74],
+  '리포트':   [5,8,10,12,16,13,12,18,9,24,31,27],
+};
+const FEATURE_COLORS = ['#4f46e5','#7c3aed','#2563eb','#d97706','#059669'];
+
+const activityData = {
+  labels: ['4/1','4/3','4/5','4/7','4/9','4/11','4/13','4/15','4/17','4/19','4/21','4/23'],
+  values: [8,12,6,15,9,11,7,18,14,10,16,13]
+};
+
+const csProjects = [
+  { name:'힐스테이트 광교',  type:'아파트',   health:92, lastUpload:'1일 전',  daysLast:1,  status:'active',   users:12, plan:'Pro',   csOwner:'이지원', healthBreak:{access:38,data:32,feature:22}, uploads:[1820,2340,1950,2870,3210,2640], totalPhotos:18420, totalGB:142.3, issues:87, mktTags:['공정사진','360'], months:6 },
+  { name:'판교 물류센터',    type:'물류',     health:78, lastUpload:'5일 전',  daysLast:5,  status:'active',   users:8,  plan:'Basic', csOwner:'김수진', healthBreak:{access:32,data:28,feature:18}, uploads:[980,1200,870,1540,1820,1430],  totalPhotos:11240, totalGB:89.2,  issues:43, mktTags:['ESS'],          months:8 },
+  { name:'LG화학 여수공장',  type:'플랜트',   health:45, lastUpload:'23일 전', daysLast:23, status:'warning',  users:4,  plan:'Pro',   csOwner:'박성민', healthBreak:{access:18,data:17,feature:10}, uploads:[2100,1890,2340,1200,980,450],  totalPhotos:9870,  totalGB:74.1,  issues:28, mktTags:['BIM','Drawing'], months:14 },
+  { name:'서울 지하철 9호선',type:'토목',     health:88, lastUpload:'2일 전',  daysLast:2,  status:'active',   users:15, plan:'Pro',   csOwner:'정민호', healthBreak:{access:36,data:30,feature:22}, uploads:[1540,1780,2100,2450,2800,2620], totalPhotos:22100, totalGB:168.5, issues:112, mktTags:['정사사진'],       months:7 },
+  { name:'인천 신항 개발',   type:'택지개발', health:31, lastUpload:'41일 전', daysLast:41, status:'critical', users:2,  plan:'Basic', csOwner:'이지원', healthBreak:{access:10,data:12,feature:9},  uploads:[1200,980,760,430,180,0],       totalPhotos:4320,  totalGB:31.8,  issues:12, mktTags:['정사사진'],       months:5 },
+  { name:'현대건설 DMC',     type:'아파트',   health:65, lastUpload:'11일 전', daysLast:11, status:'caution',  users:7,  plan:'Basic', csOwner:'김수진', healthBreak:{access:26,data:24,feature:15}, uploads:[1540,1320,1680,1450,1200,870],  totalPhotos:13450, totalGB:102.7, issues:56, mktTags:['360','Drawing'],  months:9 },
+  { name:'포스코 광양제철소',type:'플랜트',   health:82, lastUpload:'3일 전',  daysLast:3,  status:'active',   users:11, plan:'Pro',   csOwner:'박성민', healthBreak:{access:34,data:30,feature:18}, uploads:[1320,1560,1890,2100,2340,2180], totalPhotos:16780, totalGB:128.4, issues:74, mktTags:['BIM','ESS'],     months:12 },
+];
+
+const inactiveProjects = [
+  { name:'인천 신항 개발',  lastUpload:'41일 전', cs:'이지원', days:41 },
+  { name:'LG화학 여수공장', lastUpload:'23일 전', cs:'박성민', days:23 },
+  { name:'현대건설 DMC',    lastUpload:'11일 전', cs:'김수진', days:11 },
+];
+
+const csMonthlyUploads = {
+  labels12:['5월','6월','7월','8월','9월','10월','11월','12월','1월','2월','3월','4월'],
+  values12:[88,102,115,97,131,124,142,98,167,201,185,176],
+  labels6: ['11월','12월','1월','2월','3월','4월'],
+  values6: [142,98,167,201,185,176],
+};
+let csUploadPeriod = 6;
+
+const adoptionData = [
+  {feature:'지도보기', rate:100, count:2840, count2:1240},
+  {feature:'360보기',  rate:86,  count:1920, count2:832},
+  {feature:'도면열람', rate:79,  count:1450, count2:615},
+  {feature:'이슈등록', rate:64,  count:876,  count2:378},
+  {feature:'BIM',      rate:43,  count:543,  count2:234},
+  {feature:'ESS',      rate:36,  count:412,  count2:187},
+  {feature:'실내360',  rate:29,  count:298,  count2:143},
+];
+const contractsOrg = csProjects;
+const featureProjects = [
+  {name:'힐스테이트 광교',  bim:true, drawing:true, ess:false,indoor:false,drone:true, timelapse:true },
+  {name:'판교 물류센터',    bim:false,drawing:true, ess:true, indoor:false,drone:false,timelapse:false},
+  {name:'LG화학 여수공장',  bim:true, drawing:true, ess:true, indoor:true, drone:true, timelapse:true },
+  {name:'서울 지하철 9호선',bim:false,drawing:true, ess:false,indoor:false,drone:true, timelapse:true },
+  {name:'인천 신항 개발',   bim:false,drawing:false,ess:false,indoor:false,drone:false,timelapse:false},
+];
+
+// 마케팅 인텔리전스 데이터
+// 파이프라인 칸반 데이터
+const pipelineData = {
+  '후보 발굴':    [
+    { name:'힐스테이트 광교',  type:'아파트',  months:6,  tags:['360','공정사진'], score:72 },
+    { name:'판교 물류센터',    type:'물류',    months:8,  tags:['ESS'],            score:65 },
+  ],
+  '인터뷰 요청':  [
+    { name:'현대건설 DMC',     type:'아파트',  months:9,  tags:['BIM','Drawing'],  score:78 },
+    { name:'서울 지하철 9호선',type:'토목',    months:7,  tags:['정사사진'],        score:70 },
+  ],
+  '콘텐츠 제작':  [
+    { name:'포스코 광양제철소',type:'플랜트',  months:12, tags:['BIM','ESS'],      score:88 },
+  ],
+  '세일즈킷 반영':[
+    { name:'LG화학 여수공장',  type:'플랜트',  months:14, tags:['BIM','360'],      score:94 },
+  ],
+};
+const PIPELINE_COLORS = { '후보 발굴':'#6b7280','인터뷰 요청':'#2563eb','콘텐츠 제작':'#d97706','세일즈킷 반영':'#059669' };
+
+// 업셀링 매트릭스 데이터
+const upsellMatrix = [
+  { name:'힐스테이트 광교',  type:'아파트',  items:[
+    { module:'BIM',    potential:'high',  reason:'도면 업로드 활발, 3D 시각화 수요 있음' },
+    { module:'실내360',potential:'mid',   reason:'소스포토 다수, 실내 촬영 가능 환경' },
+  ]},
+  { name:'판교 물류센터',    type:'물류',    items:[
+    { module:'BIM',    potential:'mid',   reason:'도면 있으나 3D 미활용' },
+    { module:'드론360',potential:'high',  reason:'대형 부지, 공정 조감 수요' },
+  ]},
+  { name:'서울 지하철 9호선',type:'토목',    items:[
+    { module:'ESS',    potential:'high',  reason:'지하 작업 안전관리 필요' },
+    { module:'실내360',potential:'high',  reason:'터널 내부 360 기록 수요' },
+  ]},
+  { name:'현대건설 DMC',     type:'아파트',  items:[
+    { module:'드론360',potential:'mid',   reason:'고층 공정 기록 가능성' },
+  ]},
+];
+const POTENTIAL_COLOR = { high:'#059669', mid:'#d97706', low:'#9ca3af' };
+const POTENTIAL_LABEL = { high:'높음', mid:'중간', low:'낮음' };
+
+// 기회탐지 카드 (강화)
+const opportunities = [
+  { name:'LG화학 여수공장',  type:'플랜트',  months:14, tags:['BIM','360'],      tag:'Success Story 후보', tagColor:'#059669', score:94, lastContact:'2026-04-10', nextAction:'최종 원고 검수 후 배포', mktTags:['BIM','360'] },
+  { name:'포스코 광양제철소',type:'플랜트',  months:12, tags:['BIM','ESS'],      tag:'Success Story 후보', tagColor:'#059669', score:88, lastContact:'2026-04-15', nextAction:'마케팅팀 전달 예정',    mktTags:['BIM','ESS'] },
+  { name:'현대건설 DMC',     type:'아파트',  months:9,  tags:['BIM','Drawing'],  tag:'전문가 인터뷰 후보',  tagColor:'#7c3aed', score:78, lastContact:'2026-04-08', nextAction:'인터뷰 일정 확정 필요', mktTags:['BIM','Drawing'] },
+  { name:'힐스테이트 광교',  type:'아파트',  months:6,  tags:['360','공정사진'], tag:'인터뷰 권장',         tagColor:'#2563eb', score:72, lastContact:'2026-04-12', nextAction:'현장 방문 일정 조율',   mktTags:['공정사진','360'] },
+  { name:'판교 물류센터',    type:'물류',    months:8,  tags:['ESS'],            tag:'세일즈 활용 검토',    tagColor:'#d97706', score:65, lastContact:'2026-03-28', nextAction:'ESS 사례 자료 요청',    mktTags:['ESS'] },
+];
+
+// 라이프사이클 알림 (상세)
+const lifecycleItems = [
+  { months:6,  icon:'📅', color:'#2563eb', bgColor:'#eff6ff', borderColor:'#bfdbfe',
+    title:'6개월 경과 — 현장 인터뷰 / Use Case 중간 확보',
+    projects:['힐스테이트 광교','서울 지하철 9호선'],
+    actions:['현장 담당자와 활용 사례 인터뷰 진행','중간 Use Case 초안 작성','세일즈킷 Beta 업데이트 검토'] },
+  { months:12, icon:'🏆', color:'#059669', bgColor:'#f0fdf4', borderColor:'#bbf7d0',
+    title:'12개월 경과 — 최종 성공 사례 제작 / 세일즈킷 반영',
+    projects:['포스코 광양제철소'],
+    actions:['최종 Success Story 콘텐츠 완성','세일즈킷 공식 업데이트','유사 업종 신규 영업 레퍼런스로 활용'] },
+  { months:14, icon:'🌟', color:'#7c3aed', bgColor:'#faf5ff', borderColor:'#e9d5ff',
+    title:'14개월 이상 — 심화 Use Case 발굴 / 업셀링 검토',
+    projects:['LG화학 여수공장'],
+    actions:['Beta 모듈 업셀링 제안서 준비','고급 기능 활용 영상 제작 검토','전문가 인터뷰 영상 콘텐츠화'] },
+];
+
+const actionQueue = [
+  { project:'인천 신항 개발',   action:'48h 미업로드 지연 확인',    time:'2026-04-16 09:10', owner:'이지원', status:'조치 중',  statusColor:'#d97706', memo:'고객 업로드 상태 확인 중' },
+  { project:'포스코 광양제철소',action:'Success Story 원고 검수',   time:'2026-04-15 17:00', owner:'박성민', status:'확인 완료',statusColor:'#059669', memo:'마케팅팀 전달 예정' },
+  { project:'현대건설 DMC',     action:'ESS 활용 사례 수집',        time:'2026-04-15 14:40', owner:'김수진', status:'미확인',   statusColor:'#dc2626', memo:'인터뷰 후보 검토 필요' },
+  { project:'LG화학 여수공장',  action:'BIM Use Case 인터뷰 일정',  time:'2026-04-14 11:00', owner:'박성민', status:'조치 중',  statusColor:'#d97706', memo:'4/30 일정 확정' },
+  { project:'힐스테이트 광교',  action:'6개월 현장 인터뷰 요청',    time:'2026-04-13 10:00', owner:'이지원', status:'미확인',   statusColor:'#dc2626', memo:'담당자 연락 필요' },
+];
+
+// ====== 활성 사용자 모달 데이터 ======
+const activeUsers = [
+  { name:'김현우', role:'Admin',  lastAccess:'2026-04-28 09:12', monthSessions:18, avgMin:34, topFeatures:['지도보기','소스포토','360보기'], device:'desktop', active:true  },
+  { name:'박지영', role:'Pilot',  lastAccess:'2026-04-28 09:45', monthSessions:14, avgMin:18, topFeatures:['이슈등록','ESS'],               device:'mobile',  active:true  },
+  { name:'최서연', role:'Member', lastAccess:'2026-04-28 10:31', monthSessions:11, avgMin:27, topFeatures:['도면열람'],                      device:'tablet',  active:true  },
+  { name:'이도현', role:'Member', lastAccess:'2026-04-27 15:20', monthSessions:9,  avgMin:42, topFeatures:['도면열람','BIM','360보기'],       device:'desktop', active:true  },
+  { name:'정수아', role:'Admin',  lastAccess:'2026-04-27 11:05', monthSessions:16, avgMin:29, topFeatures:['지도보기','이슈등록'],             device:'mobile',  active:true  },
+  { name:'한지수', role:'Viewer', lastAccess:'2026-04-26 14:00', monthSessions:5,  avgMin:12, topFeatures:['리포트'],                        device:'mobile',  active:true  },
+  { name:'오민석', role:'Pilot',  lastAccess:'2026-04-25 10:30', monthSessions:8,  avgMin:21, topFeatures:['ESS','이슈등록'],                 device:'desktop', active:false },
+  { name:'윤채원', role:'Member', lastAccess:'2026-04-24 09:00', monthSessions:6,  avgMin:38, topFeatures:['도면열람','BIM'],                 device:'desktop', active:false },
+  { name:'강태양', role:'Viewer', lastAccess:'2026-04-22 16:45', monthSessions:3,  avgMin:9,  topFeatures:['리포트','지도보기'],              device:'mobile',  active:false },
+  { name:'임소정', role:'Admin',  lastAccess:'2026-04-21 08:50', monthSessions:12, avgMin:31, topFeatures:['지도보기','소스포토'],             device:'desktop', active:false },
+  { name:'조현준', role:'Pilot',  lastAccess:'2026-04-18 13:15', monthSessions:7,  avgMin:24, topFeatures:['ESS','이슈등록','지도보기'],       device:'mobile',  active:false },
+  { name:'권나연', role:'Member', lastAccess:'2026-04-15 10:00', monthSessions:4,  avgMin:33, topFeatures:['도면열람'],                      device:'tablet',  active:false },
+];
+
+let userModalFilter = '전체';
+
+function openUserModal() {
+  userModalFilter = '전체';
+  document.querySelectorAll('#user-modal-filters .filter-btn').forEach((b,i)=>b.classList.toggle('active', i===0));
+  renderUserModal();
+  document.getElementById('user-modal-overlay').classList.add('open');
+}
+function closeUserModal(e) {
+  if (e && e.target !== document.getElementById('user-modal-overlay')) return;
+  document.getElementById('user-modal-overlay').classList.remove('open');
+}
+function filterUserModal(role, btn) {
+  userModalFilter = role;
+  document.querySelectorAll('#user-modal-filters .filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderUserModal();
+}
+
+function renderUserModal() {
+  const data = userModalFilter === '전체' ? activeUsers : activeUsers.filter(u=>u.role===userModalFilter);
+  const deviceIcon = {desktop:'🖥️', mobile:'📱', tablet:'💻'};
+  const roleColor  = {'Admin':'#4f46e5','Pilot':'#dc2626','Member':'#2563eb','Viewer':'#059669'};
+
+  // KPIs
+  const totalSessions = data.reduce((s,u)=>s+u.monthSessions,0);
+  const avgSession    = data.length ? Math.round(data.reduce((s,u)=>s+u.avgMin,0)/data.length) : 0;
+  const todayActive   = data.filter(u=>u.lastAccess.startsWith('2026-04-28')).length;
+  const mobileCount   = data.filter(u=>u.device==='mobile').length;
+  document.getElementById('user-modal-kpis').innerHTML = [
+    {label:t('조회 사용자','Filtered Users'), val:data.length+t('명',''), color:'#4f46e5'},
+    {label:t('오늘 접속','Today Active'),     val:todayActive+t('명',''), color:'#059669'},
+    {label:t('월간 총 세션','Monthly Sessions'), val:totalSessions+t('회','x'), color:'#2563eb'},
+  ].map(k=>`<div style="background:#f9fafb;border-radius:8px;padding:10px 14px;border-left:3px solid ${k.color}">
+    <div style="font-size:10px;color:#6b7280;margin-bottom:3px">${k.label}</div>
+    <div style="font-size:18px;font-weight:700;color:${k.color}">${k.val}</div>
+  </div>`).join('');
+
+  // 테이블
+  document.getElementById('user-modal-tbody').innerHTML = data.map(u=>`
+    <tr>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="width:28px;height:28px;border-radius:50%;background:${roleColor[u.role]}22;color:${roleColor[u.role]};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">${u.name[0]}</div>
+          <span style="font-weight:600">${u.name}</span>
+        </div>
+      </td>
+      <td><span style="font-size:11px;font-weight:500;color:${roleColor[u.role]}">${u.role}</span></td>
+      <td style="color:#6b7280;font-size:12px">${u.lastAccess}</td>
+      <td style="font-weight:600;text-align:center">${u.monthSessions}${t('회','x')}</td>
+      <td>${u.topFeatures.map(f=>`<span style="display:inline-block;background:#ede9fe;color:#7c3aed;border-radius:3px;padding:1px 5px;font-size:10px;margin-right:2px">${tf(f)}</span>`).join('')}</td>
+      <td style="text-align:center">${deviceIcon[u.device]||'—'}</td>
+      <td style="text-align:center">
+        <span style="display:inline-flex;align-items:center;gap:4px;border-radius:20px;padding:2px 8px;font-size:11px;font-weight:600;background:${u.active?'#dcfce7':'#f3f4f6'};color:${u.active?'#059669':'#9ca3af'}">
+          <span style="width:6px;height:6px;border-radius:50%;background:${u.active?'#059669':'#d1d5db'};display:inline-block"></span>
+          ${u.active?t('오늘 접속','Today'):t('미접속','Inactive')}
+        </span>
+      </td>
+    </tr>`).join('') || `<tr><td colspan="7" style="text-align:center;color:#9ca3af;padding:20px">${t('해당 없음','None')}</td></tr>`;
+}
+
+// ====== 이슈 모달 데이터 ======
+const issueList = [
+  { id:1,  content:'3층 외벽 균열 발생 — 즉시 확인 필요',       type:'안전',   reporter:'박지영', date:'2026-04-26', priority:'high',   status:'미해결' },
+  { id:2,  content:'엘리베이터 피트 방수 미시공 구간',           type:'품질',   reporter:'김현우', date:'2026-04-24', priority:'high',   status:'미해결' },
+  { id:3,  content:'B동 5층 철근 배근 간격 초과',                type:'품질',   reporter:'이도현', date:'2026-04-22', priority:'high',   status:'진행 중' },
+  { id:4,  content:'현장 출입구 안전 펜스 파손',                  type:'안전',   reporter:'박지영', date:'2026-04-21', priority:'high',   status:'미해결' },
+  { id:5,  content:'지하 주차장 슬래브 처짐 발생',               type:'구조',   reporter:'이도현', date:'2026-04-20', priority:'high',   status:'진행 중' },
+  { id:6,  content:'화장실 타일 줄눈 시공 불량 (A동 301호)',     type:'마감',   reporter:'최서연', date:'2026-04-19', priority:'mid',    status:'미해결' },
+  { id:7,  content:'옥상 방수층 들뜸 — B동 전체',               type:'방수',   reporter:'김현우', date:'2026-04-18', priority:'mid',    status:'진행 중' },
+  { id:8,  content:'계단실 난간 고정 불량 (C동 2~5층)',          type:'안전',   reporter:'박지영', date:'2026-04-17', priority:'mid',    status:'미해결' },
+  { id:9,  content:'창호 실런트 시공 누락 — 세대별 점검 필요',  type:'마감',   reporter:'최서연', date:'2026-04-15', priority:'mid',    status:'진행 중' },
+  { id:10, content:'지하 2층 집수정 용량 부족 — 설계 검토',     type:'설비',   reporter:'이도현', date:'2026-04-13', priority:'mid',    status:'미해결' },
+  { id:11, content:'단지 내 도로 경계석 설치 위치 오류',         type:'토목',   reporter:'김현우', date:'2026-04-10', priority:'low',    status:'진행 중' },
+  { id:12, content:'지하 주차장 도색 — 유도선 누락 구간',        type:'마감',   reporter:'최서연', date:'2026-04-08', priority:'low',    status:'완료'   },
+  { id:13, content:'A동 옥탑 기계실 방화문 불량',               type:'안전',   reporter:'박지영', date:'2026-04-07', priority:'high',   status:'완료'   },
+  { id:14, content:'세대 현관문 하자 — 틀 수직 불일치',         type:'마감',   reporter:'최서연', date:'2026-04-05', priority:'low',    status:'완료'   },
+  { id:15, content:'B동 1층 필로티 기둥 도장 미흡',             type:'마감',   reporter:'김현우', date:'2026-04-03', priority:'low',    status:'완료'   },
+  { id:16, content:'지하 전기실 케이블 트레이 고정 불량',        type:'전기',   reporter:'이도현', date:'2026-03-30', priority:'mid',    status:'완료'   },
+  { id:17, content:'세대 욕실 환기 덕트 연결 누락 (A동 401호)', type:'설비',   reporter:'박지영', date:'2026-03-28', priority:'mid',    status:'진행 중' },
+  { id:18, content:'A동 지하 주차장 형광등 회로 이상',          type:'전기',   reporter:'이도현', date:'2026-03-25', priority:'mid',    status:'완료'   },
+  { id:19, content:'C동 발코니 난간 도장 들뜸',                 type:'마감',   reporter:'최서연', date:'2026-03-22', priority:'low',    status:'완료'   },
+  { id:20, content:'단지 내 조경수 일부 고사 — 교체 요청',      type:'조경',   reporter:'김현우', date:'2026-03-18', priority:'low',    status:'미해결' },
+];
+const ISSUE_TYPE_COLOR = { '안전':'#dc2626','품질':'#d97706','구조':'#7c3aed','방수':'#2563eb','마감':'#6b7280','설비':'#059669','토목':'#0891b2','전기':'#f59e0b','조경':'#84cc16' };
+const PRIORITY_MAP = { high:{ label:'높음', color:'#dc2626' }, mid:{ label:'중간', color:'#d97706' }, low:{ label:'낮음', color:'#9ca3af' } };
+const STATUS_MAP   = { '미해결':{ color:'#dc2626', bg:'#fef2f2' }, '진행 중':{ color:'#d97706', bg:'#fff7ed' }, '완료':{ color:'#059669', bg:'#f0fdf4' } };
+
+let issueModalFilter = '전체';
+
+function openIssueModal() {
+  issueModalFilter = '전체';
+  document.querySelectorAll('#issue-modal-filters .filter-btn').forEach((b,i)=>b.classList.toggle('active', i===0));
+  renderIssueModal();
+  document.getElementById('issue-modal-overlay').classList.add('open');
+}
+function closeIssueModal(e) {
+  if (e && e.target !== document.getElementById('issue-modal-overlay')) return;
+  document.getElementById('issue-modal-overlay').classList.remove('open');
+}
+function filterIssueModal(status, btn) {
+  issueModalFilter = status;
+  document.querySelectorAll('#issue-modal-filters .filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderIssueModal();
+}
+function renderIssueModal() {
+  const data = issueModalFilter === '전체' ? issueList : issueList.filter(i=>i.status===issueModalFilter);
+  document.getElementById('issue-modal-tbody').innerHTML = data.map(iss=>{
+    const st = STATUS_MAP[iss.status];
+    const pr = PRIORITY_MAP[iss.priority];
+    const tc = ISSUE_TYPE_COLOR[iss.type] || '#6b7280';
+    return `<tr>
+      <td style="color:#9ca3af;font-size:11px">#${iss.id}</td>
+      <td style="font-weight:500">${iss.content}</td>
+      <td><span style="background:${tc}18;color:${tc};border-radius:4px;padding:1px 6px;font-size:10px;font-weight:600">${iss.type}</span></td>
+      <td style="color:#374151">${iss.reporter}</td>
+      <td style="color:#9ca3af;font-size:11px">${iss.date}</td>
+      <td style="text-align:center"><span style="font-size:11px;font-weight:600;color:${pr.color}">${t(pr.label, PRIORITY_EN[iss.priority]||pr.label)}</span></td>
+      <td style="text-align:center"><span style="background:${st.bg};color:${st.color};border-radius:20px;padding:2px 9px;font-size:11px;font-weight:600">${t(iss.status, STATUS_EN[iss.status]||iss.status)}</span></td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="7" style="text-align:center;color:#9ca3af;padding:20px">${t('해당 없음','None')}</td></tr>`;
+}
+
+// ====== 소스포토 모달 데이터 ======
+const photoUploadHistory = [
+  { month:'4월', uploader:'김현우 (Admin)', type:'소스포토',   count:560,  gb:4.3,  charged:true  },
+  { month:'4월', uploader:'이도현 (측량팀)',   type:'드론 360',   count:180,  gb:2.1,  charged:false },
+  { month:'3월', uploader:'김현우 (Admin)', type:'소스포토',   count:3210, gb:24.8, charged:true  },
+  { month:'3월', uploader:'최서연 (Member)',   type:'도면',        count:0,    gb:0.8,  charged:false },
+  { month:'2월', uploader:'김현우 (Admin)', type:'소스포토',   count:2870, gb:22.1, charged:true  },
+  { month:'2월', uploader:'박지영 (안전팀)',   type:'ESS 장비',   count:0,    gb:0.2,  charged:false },
+  { month:'1월', uploader:'이도현 (측량팀)',   type:'전경사진',   count:1950, gb:18.4, charged:true  },
+  { month:'12월',uploader:'김현우 (Admin)', type:'소스포토',   count:2340, gb:18.0, charged:true  },
+  { month:'12월',uploader:'이도현 (측량팀)',   type:'드론 360',   count:240,  gb:3.2,  charged:false },
+  { month:'11월',uploader:'김현우 (Admin)', type:'소스포토',   count:1820, gb:14.0, charged:true  },
+  { month:'11월',uploader:'박지영 (안전팀)',   type:'실내 360',   count:320,  gb:4.1,  charged:false },
+  { month:'11월',uploader:'최서연 (Member)',   type:'도면',        count:0,    gb:1.2,  charged:false },
+];
+const photoTypeBreakdown = [
+  { type:'소스포토',  count:12800, pct:69, color:'#4f46e5' },
+  { type:'드론 360', count:2840,  pct:15, color:'#7c3aed' },
+  { type:'전경사진', count:1950,  pct:11, color:'#2563eb' },
+  { type:'실내 360', count:580,   pct:5,  color:'#0891b2' },
+];
+
+// ====== 누적 데이터 모달 데이터 ======
+const dataTypeBreakdown = [
+  { type:'소스포토 (JPG)',      gb:89.4,  pct:63, color:'#4f46e5' },
+  { type:'파노라마 (드론 360)', gb:18.4,  pct:13, color:'#7c3aed' },
+  { type:'실내 360',            gb:6.4,   pct:5,  color:'#a855f7' },
+  { type:'도면 (PDF/DWG/DXF)', gb:12.1,  pct:8,  color:'#2563eb' },
+  { type:'BIM 파일',            gb:9.6,   pct:7,  color:'#0891b2' },
+];
+const dataMonthlyHistory = [
+  { month:'11월', added:20.3, cumulative:20.3,  growth:null  },
+  { month:'12월', added:24.8, cumulative:45.1,  growth:22.2  },
+  { month:'1월',  added:21.6, cumulative:66.7,  growth:-12.9 },
+  { month:'2월',  added:22.7, cumulative:89.4,  growth:5.1   },
+  { month:'3월',  added:27.1, cumulative:116.5, growth:19.4  },
+  { month:'4월',  added:25.8, cumulative:142.3, growth:-4.8  },
+];
+
+function openPhotoModal() {
+  renderPhotoModal();
+  document.getElementById('photo-modal-overlay').classList.add('open');
+}
+function closePhotoModal(e) {
+  if (e && e.target !== document.getElementById('photo-modal-overlay')) return;
+  document.getElementById('photo-modal-overlay').classList.remove('open');
+}
+function renderPhotoModal() {
+  // KPIs
+  const sourePhotos = photoUploadHistory.filter(r=>r.type==='소스포토');
+  const totalUploads = sourePhotos.length;
+  const thisMonthUploads = sourePhotos.filter(r=>r.month==='4월').length;
+  document.getElementById('photo-modal-kpis').innerHTML = [
+    { label:t('총 소스포토','Total Photos'),         val:t('18,420장','18,420'),                               color:'#4f46e5' },
+    { label:t('이번달 업로드','This Month'),          val:t('740장','740'),                                     color:'#2563eb' },
+    { label:t('전체 업로드 횟수','Total Uploads'),    val:totalUploads+t('회','x'),                             color:'#7c3aed' },
+    { label:t('이번달 업로드 횟수','Monthly Uploads'),val:thisMonthUploads+t('회','x'),                         color:'#d97706' },
+    { label:t('최근 업로드','Last Upload'),           val:t('1일 전','1 day ago'),                             color:'#059669' },
+  ].map(k=>`<div style="background:#f9fafb;border-radius:8px;padding:10px 14px;border-left:3px solid ${k.color}">
+    <div style="font-size:10px;color:#6b7280;margin-bottom:3px">${k.label}</div>
+    <div style="font-size:17px;font-weight:700;color:${k.color}">${k.val}</div>
+  </div>`).join('');
+
+  // 유형별 분포
+  document.getElementById('photo-type-bars').innerHTML = photoTypeBreakdown.map(t=>`
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+      <div style="width:72px;font-size:11px;color:#374151;flex-shrink:0">${t.type}</div>
+      <div style="flex:1;background:#e5e7eb;border-radius:4px;height:8px;overflow:hidden">
+        <div style="width:${t.pct}%;height:100%;border-radius:4px;background:${t.color}"></div>
+      </div>
+      <div style="width:52px;text-align:right;font-size:11px;font-weight:600;color:${t.color}">${t.count.toLocaleString()}장</div>
+      <div style="width:28px;text-align:right;font-size:11px;color:#9ca3af">${t.pct}%</div>
+    </div>`).join('');
+
+  // 이력 테이블 (소스포토만)
+  document.getElementById('photo-modal-tbody').innerHTML = photoUploadHistory.filter(r=>r.type==='소스포토').map(r=>`
+    <tr>
+      <td style="color:#6b7280">${r.month}</td>
+      <td style="font-weight:500">${r.uploader}</td>
+      <td><span style="background:#ede9fe;color:#7c3aed;border-radius:3px;padding:1px 6px;font-size:10px">${r.type}</span></td>
+      <td style="text-align:right;font-weight:600">${r.count>0?r.count.toLocaleString()+'장':'—'}</td>
+      <td style="text-align:right;color:#6b7280">${r.gb} GB</td>
+      <td style="text-align:center">${(()=>{const c=r.count>3000?2:r.count>0?1:0;return c>0?`<span style="background:${c===2?'#ede9fe':'#dbeafe'};color:${c===2?'#7c3aed':'#2563eb'};border-radius:3px;padding:1px 7px;font-size:11px;font-weight:600">${c}회</span>`:'—';})()}</td>
+    </tr>`).join('');
+}
+
+function openDataModal() {
+  renderDataModal();
+  document.getElementById('data-modal-overlay').classList.add('open');
+}
+function closeDataModal(e) {
+  if (e && e.target !== document.getElementById('data-modal-overlay')) return;
+  document.getElementById('data-modal-overlay').classList.remove('open');
+}
+function renderDataModal() {
+  // KPIs
+  document.getElementById('data-modal-kpis').innerHTML = [
+    { label:t('총 저장 용량','Total Storage'),  val:'142.3 GB', color:'#2563eb' },
+    { label:t('이번달 추가','Added This Month'), val:'6.4 GB',   color:'#4f46e5' },
+  ].map(k=>`<div style="background:#f9fafb;border-radius:8px;padding:10px 14px;border-left:3px solid ${k.color}">
+    <div style="font-size:10px;color:#6b7280;margin-bottom:3px">${k.label}</div>
+    <div style="font-size:17px;font-weight:700;color:${k.color}">${k.val}</div>
+  </div>`).join('');
+
+  // 유형별 용량
+  document.getElementById('data-type-breakdown').innerHTML = dataTypeBreakdown.map(d=>`
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:9px">
+      <div style="width:90px;font-size:11px;color:#374151;flex-shrink:0">${d.type}</div>
+      <div style="flex:1;background:#e5e7eb;border-radius:4px;height:10px;overflow:hidden">
+        <div style="width:${d.pct}%;height:100%;border-radius:4px;background:${d.color}"></div>
+      </div>
+      <div style="width:56px;text-align:right;font-size:11px;font-weight:700;color:${d.color}">${d.gb} GB</div>
+      <div style="width:28px;text-align:right;font-size:11px;color:#9ca3af">${d.pct}%</div>
+    </div>`).join('');
+
+  // 월별 이력
+  document.getElementById('data-modal-tbody').innerHTML = dataMonthlyHistory.map(r=>`
+    <tr>
+      <td style="color:#6b7280">${r.month}</td>
+      <td style="text-align:right;font-weight:600;color:#4f46e5">+${r.added} GB</td>
+      <td style="text-align:right;font-weight:600">${r.cumulative} GB</td>
+      <td style="text-align:right">${r.growth===null?'—':`<span style="color:${r.growth>0?'#059669':'#dc2626'}">${r.growth>0?'+':''}${r.growth}%</span>`}</td>
+    </tr>`).join('');
+}
+
+let currentMktFilter = '전체';
+let currentActionFilter = '전체';
+
+// ====== STATE & CHARTS ======
+let charts = {};
+let modalChart = null;
+let adoptionDonutChart = null;
+let org2AdoptionDonutChart = null;
+
+// ====== HELPERS ======
+function healthBadge(score) {
+  const ko = score>=80?'정상':score>=60?'주의':score>=40?'경고':'위험';
+  const en = score>=80?'Normal':score>=60?'Caution':score>=40?'Warning':'Critical';
+  const color = score>=80?'#059669':score>=60?'#d97706':score>=40?'#ea580c':'#dc2626';
+  return `<span class="badge" style="background:${color}18;color:${color}"><span class="badge-dot" style="background:${color}"></span>${score} ${t(ko,en)}</span>`;
+}
+function healthColor(s) { return s>=80?'#059669':s>=60?'#d97706':s>=40?'#ea580c':'#dc2626'; }
+function sliceData(arr,n) { return arr.slice(-n); }
+
+// ====== 기능 사용량 단월 차트 ======
+let featureMonthIdx = ALL_MONTHS.length - 1;
+let featureMonthChart = null;
+function renderFeatureCharts() {
+  if (featureMonthChart) { featureMonthChart.destroy(); featureMonthChart = null; }
+  const features = Object.keys(ALL_FEATURES);
+  const values   = features.map(f => ALL_FEATURES[f][featureMonthIdx]);
+  document.getElementById('feature-month-label').textContent = ALL_MONTHS[featureMonthIdx];
+  document.getElementById('feature-charts-grid').innerHTML = `<canvas id="fc-single" height="140"></canvas>`;
+  featureMonthChart = new Chart(document.getElementById('fc-single'), {
+    type: 'bar',
+    data: {
+      labels: features,
+      datasets: [{ data: values, backgroundColor: FEATURE_COLORS, borderRadius: 5 }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.raw + '회' } } },
+      scales: {
+        x: { ticks: { font: { size: 11 } }, grid: { display: false } },
+        y: { ticks: { font: { size: 11 } }, grid: { color: '#f3f4f6' } }
+      }
+    }
+  });
+}
+function featureMonthStep(dir) {
+  featureMonthIdx = Math.max(0, Math.min(ALL_MONTHS.length - 1, featureMonthIdx + dir));
+  renderFeatureCharts();
+}
+
+// ====== CHARTS ======
+function initCharts() {
+  const cd = { responsive:true, maintainAspectRatio:true, plugins:{legend:{display:false}} };
+  charts.upload = new Chart(document.getElementById('uploadChart'), {
+    type:'bar', data:{ labels:sliceData(ALL_MONTHS,6), datasets:[{data:sliceData(ALL_UPLOADS,6),backgroundColor:'#4f46e5',borderRadius:5}] },
+    options:{...cd, plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw.toLocaleString()+'장'}}}}
+  });
+  charts.activity = new Chart(document.getElementById('activityChart'), {
+    type:'line', data:{ labels:activityData.labels, datasets:[{data:activityData.values,borderColor:'#4f46e5',backgroundColor:'rgba(79,70,229,0.1)',fill:true,tension:0.4,pointRadius:3}] },
+    options:{...cd, plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw+'회'}}}}
+  });
+  renderFeatureCharts();
+  charts.csUpload = new Chart(document.getElementById('csUploadChart'), {
+    type:'bar', data:{ labels:csMonthlyUploads.labels6, datasets:[{data:csMonthlyUploads.values6,backgroundColor:'#7c3aed',borderRadius:5}] },
+    options:{...cd, plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw+'회'}}}}
+  });
+}
+
+function setCsUploadPeriod(n, btn) {
+  csUploadPeriod = n;
+  document.querySelectorAll('#page-cs .card .filters .filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if (charts.csUpload) {
+    charts.csUpload.data.labels   = n===12 ? csMonthlyUploads.labels12 : csMonthlyUploads.labels6;
+    charts.csUpload.data.datasets[0].data = n===12 ? csMonthlyUploads.values12 : csMonthlyUploads.values6;
+    charts.csUpload.update();
+  }
+}
+
+// ====== MODAL ======
+function openModal(project, mode) {
+  const color = healthColor(project.health);
+  document.getElementById('modal-title').textContent = project.name;
+  document.getElementById('modal-type-tag').textContent = project.type;
+  document.getElementById('modal-sub').textContent = `${t('플랜','Plan')}: ${project.plan} · ${t('최근 업로드','Last Upload')}: ${project.lastUpload} · ${t('활성 사용자','Active Users')}: ${project.users}${t('명','')}`;
+  document.getElementById('modal-cs-owner').textContent = project.csOwner;
+  document.getElementById('modal-health-big').textContent = project.health;
+  document.getElementById('modal-health-big').style.color = color;
+  const b = project.healthBreak;
+  document.getElementById('modal-health-axis').innerHTML = [
+    {label:t('접속 빈도','Access Freq.'),val:b.access,max:40,color:'#4f46e5'},
+    {label:t('데이터 업데이트','Data Updates'),val:b.data,max:35,color:'#7c3aed'},
+    {label:t('핵심 기능 사용','Feature Usage'),val:b.feature,max:25,color:'#2563eb'},
+  ].map(x=>`<div class="health-axis-item">
+    <div class="health-axis-label">${x.label}</div>
+    <div class="health-axis-val" style="color:${x.color}">${x.val}</div>
+    <div class="health-axis-max">/ ${x.max}${t('점','pts')}</div>
+    <div style="margin-top:7px"><div class="progress-wrap"><div class="progress-bar" style="width:${Math.round(x.val/x.max*100)}%;background:${x.color}"></div></div></div>
+  </div>`).join('');
+  document.getElementById('modal-kpis').innerHTML = [
+    {label:t('누적 사진','Total Photos'),val:project.totalPhotos.toLocaleString()+t('장','')},
+    {label:t('총 용량','Total Size'),val:project.totalGB+' GB'},
+    {label:t('등록 이슈','Issues'),val:project.issues+t('건','')},
+    {label:t('활성 사용자','Active Users'),val:project.users+t('명','')},
+  ].map(k=>`<div style="background:#f9fafb;border-radius:8px;padding:12px;text-align:center"><div style="font-size:11px;color:#6b7280;margin-bottom:3px">${k.label}</div><div style="font-size:17px;font-weight:700">${k.val}</div></div>`).join('');
+
+  if (modalChart) { modalChart.destroy(); modalChart = null; }
+
+  const uploadTitle = document.getElementById('modal-upload-title');
+  const uploadContent = document.getElementById('modal-upload-content');
+  const monthLabels = currentLang === 'ko'
+    ? ['11월','12월','1월','2월','3월','4월']
+    : ['Nov','Dec','Jan','Feb','Mar','Apr'];
+
+  if (mode === 'inactive') {
+    uploadTitle.textContent = t('소스포토 업로드 현황', 'Source Photo Upload Status');
+    const days = project.daysLast;
+    const months = Math.floor(days / 30);
+    const msg = months >= 1
+      ? t(`${months}달째 소스포토 업로드 없음`, `No source photos for ${months} month${months > 1 ? 's' : ''}`)
+      : t(`${days}일째 소스포토 업로드 없음`, `No source photos for ${days} day${days > 1 ? 's' : ''}`);
+    uploadContent.innerHTML = `
+      <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:24px;text-align:center">
+        <div style="font-size:30px;margin-bottom:8px">📭</div>
+        <div style="font-size:17px;font-weight:700;color:#dc2626;margin-bottom:6px">${msg}</div>
+        <div style="font-size:12px;color:#9ca3af">${t('마지막 업로드','Last upload')}: ${project.lastUpload}</div>
+      </div>`;
+  } else {
+    uploadTitle.textContent = t('월별 소스포토 업로드 횟수', 'Monthly Source Photo Count');
+    const rows = project.uploads.map((count, i) => {
+      const credits = count >= 3000 ? 2 : (count > 0 ? 1 : 0);
+      const isDouble = credits === 2;
+      const isEmpty = count === 0;
+      const rowBg = isDouble ? '#fff7ed' : isEmpty ? '#fef9f9' : '#fff';
+      const countColor = isEmpty ? '#dc2626' : '#1a1a2e';
+      const creditBadge = isEmpty
+        ? `<span style="color:#9ca3af">—</span>`
+        : isDouble
+          ? `<span style="background:#fff7ed;color:#d97706;border:1px solid #fed7aa;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:700">2${t('회','x')} ${t('차감','deducted')}</span>`
+          : `<span style="color:#6b7280;font-size:11px">1${t('회','x')} ${t('차감','deducted')}</span>`;
+      return `<tr style="background:${rowBg}">
+        <td style="padding:8px 12px;font-size:12px;color:#6b7280;border-bottom:1px solid #f3f4f6">${monthLabels[i]}</td>
+        <td style="padding:8px 12px;font-size:12px;font-weight:600;color:${countColor};border-bottom:1px solid #f3f4f6">${isEmpty ? t('없음','—') : count.toLocaleString()+t('장','')}</td>
+        <td style="padding:8px 12px;font-size:12px;text-align:right;border-bottom:1px solid #f3f4f6">${creditBadge}</td>
+      </tr>`;
+    }).join('');
+    uploadContent.innerHTML = `
+      <table style="width:100%;border-collapse:collapse;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">
+        <thead>
+          <tr style="background:#f9fafb">
+            <th style="padding:8px 12px;font-size:11px;color:#6b7280;font-weight:500;text-align:left;border-bottom:1px solid #e5e7eb">${t('월','Month')}</th>
+            <th style="padding:8px 12px;font-size:11px;color:#6b7280;font-weight:500;text-align:left;border-bottom:1px solid #e5e7eb">${t('업로드 사진 수','Photos Uploaded')}</th>
+            <th style="padding:8px 12px;font-size:11px;color:#6b7280;font-weight:500;text-align:right;border-bottom:1px solid #e5e7eb">${t('차감 횟수','Credits')}</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div style="font-size:10px;color:#9ca3af;margin-top:6px;text-align:right">* ${t('3,000장 이상 업로드 시 2회 차감','3,000+ photos uploaded = 2 credits deducted')}</div>`;
+  }
+
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function closeModal(e) {
+  if (e && e.target !== document.getElementById('modal-overlay')) return;
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+function goToFieldFromModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+  switchTabByName('field');
+}
+
+// ====== MARKETING INTELLIGENCE ======
+function setMktFilter(filter, btn) {
+  currentMktFilter = filter;
+  document.querySelectorAll('.mkt-filter').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderPipeline();
+  renderUpsellMatrix();
+  renderOpportunities();
+  renderLifecycle();
+}
+
+function renderPipeline() {
+  const stages = Object.keys(pipelineData);
+  document.getElementById('pipeline-kanban').innerHTML = stages.map(stage => {
+    const color = PIPELINE_COLORS[stage];
+    let cards = pipelineData[stage];
+    if (currentMktFilter !== '전체') cards = cards.filter(c => c.tags.includes(currentMktFilter));
+    const stageLabel = tl(PIPE_EN, stage);
+    return `
+      <div style="background:#f9fafb;border-radius:10px;padding:12px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <div style="font-size:12px;font-weight:600;color:${color}">${stageLabel}</div>
+          <span style="background:${color}22;color:${color};border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600">${cards.length}</span>
+        </div>
+        ${cards.length ? cards.map(c=>`
+          <div onclick="switchTabByName('field')" style="background:#fff;border-radius:8px;padding:10px 12px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,0.07);border-left:3px solid ${color};cursor:pointer;transition:box-shadow 0.15s" onmouseover="this.style.boxShadow='0 4px 12px rgba(0,0,0,0.13)'" onmouseout="this.style.boxShadow='0 1px 3px rgba(0,0,0,0.07)'">
+            <div style="font-size:12px;font-weight:600;margin-bottom:4px">${c.name}</div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px">
+              ${c.tags.map(tag=>`<span style="background:#ede9fe;color:#7c3aed;border-radius:3px;padding:1px 5px;font-size:10px">${tag}</span>`).join('')}
+            </div>
+            <div style="font-size:10px;color:#9ca3af">${ty(c.type)} · ${c.months}${t('개월','mo')}</div>
+            <div style="margin-top:7px;padding-top:7px;border-top:1px solid #f3f4f6;display:flex;align-items:center;gap:4px">
+              <span style="font-size:10px;color:#4f46e5;font-weight:500">🔗 ${t('클릭하면 현장 대시보드로 이동','Click to open Field Dashboard')}</span>
+            </div>
+          </div>`).join('')
+        : `<div style="font-size:11px;color:#9ca3af;text-align:center;padding:12px 0">${t('해당 없음','None')}</div>`}
+      </div>`;
+  }).join('');
+}
+
+function renderUpsellMatrix() {
+  let rows = upsellMatrix;
+  if (currentMktFilter !== '전체') rows = rows.filter(r => r.items.some(i => i.module.toLowerCase().includes(currentMktFilter.toLowerCase()) || currentMktFilter === 'ESS' && i.module === 'ESS'));
+
+  document.getElementById('upsell-matrix').innerHTML = rows.length ? rows.map(r=>`
+    <div style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #f3f4f6">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
+        <span style="font-size:12px;font-weight:600">${r.name}</span>
+        <span class="tag" style="font-size:10px">${r.type}</span>
+      </div>
+      ${r.items.map(item=>`
+        <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:6px;padding:7px 10px;background:#f9fafb;border-radius:7px">
+          <span style="background:${POTENTIAL_COLOR[item.potential]}22;color:${POTENTIAL_COLOR[item.potential]};border-radius:4px;padding:2px 7px;font-size:10px;font-weight:600;white-space:nowrap">${item.module}</span>
+          <div style="flex:1">
+            <div style="font-size:10px;color:#374151">${item.reason}</div>
+          </div>
+          <span style="font-size:10px;font-weight:600;color:${POTENTIAL_COLOR[item.potential]};white-space:nowrap">${currentLang==='en'?{high:'High',mid:'Mid',low:'Low'}[item.potential]:POTENTIAL_LABEL[item.potential]}</span>
+        </div>`).join('')}
+    </div>`).join('')
+  : `<div style="font-size:12px;color:#9ca3af;text-align:center;padding:20px 0">${t('해당 필터의 업셀링 기회 없음','No upsell opportunities for this filter')}</div>`;
+}
+
+function renderOpportunities() {
+  const filtered = currentMktFilter === '전체'
+    ? opportunities
+    : opportunities.filter(o => o.mktTags.includes(currentMktFilter));
+
+  document.getElementById('opportunity-list').innerHTML = filtered.length
+    ? filtered.map(o=>`
+        <div class="opp-card" style="padding:10px 0">
+          <div style="flex:1">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">
+              <div class="opp-name">${o.name}</div>
+              <span class="tag" style="font-size:10px">${o.type}</span>
+            </div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px">
+              ${o.tags.map(t=>`<span style="background:#ede9fe;color:#7c3aed;border-radius:3px;padding:1px 5px;font-size:10px">${t}</span>`).join('')}
+            </div>
+            <div style="font-size:11px;color:#9ca3af">${o.months}${t('개월 경과','mo elapsed')} &nbsp;·&nbsp; ${t('최근 연락','Last Contact')}: ${o.lastContact}</div>
+            <div style="font-size:11px;color:#374151;margin-top:3px">→ ${o.nextAction}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-left:12px">
+            <span class="opp-tag" style="background:${o.tagColor}18;color:${o.tagColor}">${o.tag}</span>
+            <span style="font-size:13px;font-weight:700;color:${o.tagColor}">${o.score}점</span>
+          </div>
+        </div>`).join('')
+    : `<div style="font-size:12px;color:#9ca3af;padding:16px 0;text-align:center">${t('해당 필터의 기회 없음','No opportunities for this filter')}</div>`;
+}
+
+function renderLifecycle() {
+  const filtered = currentMktFilter === '전체'
+    ? lifecycleItems
+    : lifecycleItems.filter(lc =>
+        lc.projects.some(pName => {
+          const proj = csProjects.find(p=>p.name===pName);
+          return proj && proj.mktTags.includes(currentMktFilter);
+        })
+      );
+
+  document.getElementById('lifecycle-list').innerHTML = filtered.length
+    ? `<div style="display:grid;grid-template-columns:repeat(${Math.min(filtered.length,3)},1fr);gap:12px">` +
+      filtered.map(lc=>`
+        <div style="background:${lc.bgColor};border:1px solid ${lc.borderColor};border-radius:10px;padding:14px">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px">
+            <span style="font-size:16px">${lc.icon}</span>
+            <div style="font-size:12px;font-weight:700;color:${lc.color}">${lc.title}</div>
+          </div>
+          <div style="margin-bottom:10px">
+            ${lc.projects.map(p=>`<span style="display:inline-block;background:${lc.color}22;color:${lc.color};border-radius:4px;padding:2px 8px;font-size:11px;font-weight:500;margin-right:4px;margin-bottom:4px">${p}</span>`).join('')}
+          </div>
+          <div>
+            ${lc.actions.map((a,i)=>`<div style="display:flex;align-items:flex-start;gap:6px;margin-bottom:5px;font-size:11px;color:#374151">
+              <span style="color:${lc.color};font-weight:700;flex-shrink:0">${i+1}.</span><span>${a}</span>
+            </div>`).join('')}
+          </div>
+        </div>`).join('') + '</div>'
+    : `<div style="font-size:12px;color:#9ca3af;text-align:center;padding:16px 0">${t('해당 필터의 알림 없음','No alerts for this filter')}</div>`;
+}
+
+function filterActions(filter, btn) {
+  currentActionFilter = filter;
+  document.querySelectorAll('#action-filter-btns .filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderActionQueue();
+}
+
+function renderActionQueue() {
+  const filtered = currentActionFilter === '전체'
+    ? actionQueue
+    : actionQueue.filter(a => a.status === currentActionFilter);
+  const statusMap_en = {'조치 중':'In Progress','확인 완료':'Confirmed','미확인':'Unconfirmed'};
+  document.getElementById('action-queue-body').innerHTML = filtered.map(a=>`
+    <tr>
+      <td style="font-weight:600">${a.project}</td>
+      <td>${a.action}</td>
+      <td style="color:#6b7280">${a.time}</td>
+      <td>${a.owner}</td>
+      <td style="text-align:center"><span class="action-status" style="background:${a.statusColor}18;color:${a.statusColor}">${t(a.status, statusMap_en[a.status]||a.status)}</span></td>
+      <td style="color:#6b7280;text-align:right">${a.memo}</td>
+    </tr>`).join('') || `<tr><td colspan="6" style="text-align:center;color:#9ca3af;padding:16px">${t('해당 없음','None')}</td></tr>`;
+}
+
+// ====== CS TABLE ======
+function renderCS(filter) {
+  const filtered = filter==='all' ? csProjects : csProjects.filter(p=>p.status===filter);
+  document.getElementById('cs-tbody').innerHTML = filtered.map(p=>`
+    <tr class="cs-row" onclick="openModal(csProjects.find(x=>x.name==='${p.name}'))">
+      <td style="font-weight:600">${p.name}</td>
+      <td><span class="tag">${ty(p.type)}</span></td>
+      <td>${healthBadge(p.health)}</td>
+      <td style="color:${p.daysLast>14?'#dc2626':'#374141'}">${daysAgoText(p.daysLast)}</td>
+      <td>${p.users}${t('명','')}</td>
+      <td><span style="background:${p.plan==='Pro'?'#ede9fe':'#dbeafe'};color:${p.plan==='Pro'?'#7c3aed':'#2563eb'};border-radius:4px;padding:1px 7px;font-size:11px;font-weight:600">${p.plan==='Pro'?'🚀 Pro':'📦 Basic'}</span></td>
+      <td style="color:#6b7280">${p.csOwner}</td>
+    </tr>`).join('');
+}
+
+function renderInactive() {
+  document.getElementById('inactive-list').innerHTML = inactiveProjects.map(p=>{
+    const bg=p.days>30?'#fef2f2':p.days>14?'#fff7ed':'#fffbeb';
+    const border=p.days>30?'#fecaca':p.days>14?'#fed7aa':'#fde68a';
+    return `<div class="inactive-card" style="background:${bg};border:1px solid ${border}">
+      <div style="font-weight:600;font-size:12px;margin-bottom:3px">${p.name}</div>
+      <div style="font-size:11px;color:#6b7280">${t('마지막 업로드','Last Upload')}: ${daysAgoText(p.days)} &nbsp;·&nbsp; CS: ${p.cs}</div>
+      <div style="display:flex;gap:5px;margin-top:7px">
+        <button style="padding:3px 9px;border-radius:5px;border:1px solid #9ca3af;background:#fff;font-size:11px;cursor:pointer">${t('선제 연락 →','Contact →')}</button>
+        <button class="link-btn" style="font-size:11px;padding:3px 9px" onclick="openModal(csProjects.find(x=>x.name==='${p.name}'),'inactive')">${t('상세 보기','Details')}</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+const FEAT_COLORS = ['#4f46e5','#7c3aed','#2563eb','#059669','#d97706','#dc2626','#9ca3af'];
+
+function renderAdoption() {
+  document.getElementById('adoption-bars').innerHTML = adoptionData.map((d,i)=>`
+    <div class="adopt-row" style="margin-bottom:8px;display:flex;align-items:center;gap:8px">
+      <span style="width:8px;height:8px;border-radius:50%;background:${FEAT_COLORS[i]};flex-shrink:0;display:inline-block"></span>
+      <span style="flex:1;font-size:12px;color:#374151">${tf(d.feature)}</span>
+      <span style="font-weight:700;color:${FEAT_COLORS[i]};font-size:12px">${d.count.toLocaleString()}${t('회','x')}</span>
+    </div>`).join('');
+
+  if (adoptionDonutChart) { adoptionDonutChart.destroy(); adoptionDonutChart = null; }
+  adoptionDonutChart = new Chart(document.getElementById('adoption-donut'), {
+    type: 'doughnut',
+    data: {
+      labels: adoptionData.map(d => tf(d.feature)),
+      datasets: [{ data: adoptionData.map(d => d.count), backgroundColor: FEAT_COLORS, borderWidth: 2, borderColor: '#fff' }]
+    },
+    options: {
+      responsive: true,
+      cutout: '62%',
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => ` ${c.label}: ${c.raw.toLocaleString()}${t('회','x')}` } }
+      }
+    }
+  });
+}
+
+
+// 엔터프라이즈 계약 데이터
+const enterpriseContract = {
+  plan: '엔터프라이즈',
+  totalProjects: 14,
+  activeProjects: 11,
+  contractProjects: 14,
+  renewalDate: '2026-12-31',
+};
+
+function renderContracts() {
+  const active = enterpriseContract.activeProjects;
+  const contractMax = enterpriseContract.contractProjects;
+  const activePct = Math.round(active/contractMax*100);
+
+  document.getElementById('contract-grid').innerHTML = `
+    <div style="margin-bottom:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,#1a1a2e,#312e81);border-radius:12px;padding:16px 20px;margin-bottom:12px">
+        <div style="display:flex;align-items:center;gap:14px">
+          <div style="width:44px;height:44px;background:rgba(255,255,255,0.15);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px">🏢</div>
+          <div>
+            <div style="font-size:15px;font-weight:700;color:#fff">${t('엔터프라이즈 플랜','Enterprise Plan')}</div>
+            <div style="font-size:12px;color:rgba(255,255,255,0.55);margin-top:2px">${t('삼성물산 건설부문','Samsung C&T')} · ${t('계약 갱신일','Renewal')}: ${enterpriseContract.renewalDate}</div>
+          </div>
+        </div>
+        <span style="background:#6366f1;color:#fff;border-radius:20px;padding:4px 14px;font-size:12px;font-weight:700">${t('현재 플랜','Current Plan')}</span>
+      </div>
+      <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:14px 16px">
+        <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:10px">${t('활성 프로젝트 현황','Active Project Status')}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span style="font-size:13px;font-weight:700;color:#059669">${active}${t('개 활성',' Active')}</span>
+          <span style="font-size:12px;color:#9ca3af">/ ${t('계약','Contract')} ${contractMax}${t('개','')}</span>
+        </div>
+        <div style="background:#e5e7eb;border-radius:8px;height:10px;overflow:hidden;margin-bottom:6px">
+          <div style="width:${activePct}%;background:#059669;height:100%;border-radius:8px;transition:width 0.6s"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#6b7280">
+          <span style="font-weight:600;color:#059669">${activePct}% ${t('활성','Active')}</span>
+          <span>${t('비활성','Inactive')} ${contractMax-active}${t('개','')}</span>
+        </div>
+        <div style="margin-top:8px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:5px 9px;font-size:11px;color:#059669">✅ ${t('계약 범위 내 안정 운영 중','Operating within contract scope')}</div>
+      </div>
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:12px">
+      <thead><tr style="border-bottom:2px solid #e5e7eb">
+        <th style="text-align:left;padding:6px 4px;color:#6b7280;font-weight:600">${t('프로젝트','Project')}</th>
+        <th style="text-align:left;padding:6px 4px;color:#6b7280;font-weight:600">${t('유형','Type')}</th>
+        <th style="text-align:center;padding:6px 4px;color:#6b7280;font-weight:600">${t('헬스스코어','Health')}</th>
+        <th style="text-align:left;padding:6px 4px;color:#6b7280;font-weight:600">${t('마지막 업로드','Last Upload')}</th>
+      </tr></thead>
+      <tbody>${contractsOrg.map(p=>{
+        return `<tr style="border-bottom:1px solid #f3f4f6">
+          <td style="padding:7px 4px;font-weight:600">${p.name}</td>
+          <td style="padding:7px 4px"><span class="tag">${ty(p.type)}</span></td>
+          <td style="padding:7px 4px;text-align:center">${healthBadge(p.health)}</td>
+          <td style="padding:7px 4px;color:${p.daysLast>14?'#dc2626':'#6b7280'}">${daysAgoText(p.daysLast)}</td>
+        </tr>`;
+      }).join('')}
+      </tbody>
+    </table>`;
+}
+
+function renderFeatureTable() {
+  document.getElementById('feature-table-body').innerHTML = featureProjects.map(p=>`
+    <tr>
+      <td style="font-weight:600">${p.name}</td>
+      <td style="text-align:center">${p.bim?'✅':'—'}</td>
+      <td style="text-align:center">${p.drawing?'✅':'—'}</td>
+      <td style="text-align:center">${p.ess?'✅':'—'}</td>
+      <td style="text-align:center">${p.indoor?'✅':'—'}</td>
+      <td style="text-align:center">${p.drone?'✅':'—'}</td>
+      <td style="text-align:center">${p.timelapse?'✅':'—'}</td>
+    </tr>`).join('');
+}
+
+// ====== CS 상세 모달 ======
+function openCSDetailModal(filterType) {
+  renderCSDetailModal(filterType);
+  document.getElementById('cs-detail-overlay').classList.add('open');
+}
+function closeCSDetailModal(e) {
+  if (e && e.target !== document.getElementById('cs-detail-overlay')) return;
+  document.getElementById('cs-detail-overlay').classList.remove('open');
+}
+function renderCSDetailModal(filterType) {
+  const configs = {
+    'all':      { title: t('🏗️ 전체 프로젝트 현황','🏗️ All Projects Overview'),   sub: t('7개 전체 프로젝트 건강도 및 운영 현황','Health & operation status of all 7 projects'), filter:p=>true },
+    'active':   { title: t('✅ 정상 운영 프로젝트','✅ Active Projects'),            sub: t('헬스스코어 80점 이상 · 안정적으로 운영 중','Health score 80+ · Running smoothly'),         filter:p=>p.health>=80 },
+    'caution':  { title: t('⚠️ 주의 필요 프로젝트','⚠️ Caution Projects'),         sub: t('헬스스코어 60~79점 · CS 모니터링 권장','Health score 60-79 · CS monitoring recommended'), filter:p=>p.health>=60&&p.health<80 },
+    'critical': { title: t('🚨 즉시 대응 프로젝트','🚨 Critical Projects'),        sub: t('헬스스코어 60점 미만 · 즉각 개입 필요','Health score <60 · Immediate action required'),    filter:p=>p.health<60 },
+  };
+  const cfg = configs[filterType] || configs['all'];
+  const list = csProjects.filter(cfg.filter);
+  document.getElementById('cs-detail-title').textContent = cfg.title;
+  document.getElementById('cs-detail-sub').textContent = cfg.sub;
+  const avgHealth = list.length ? Math.round(list.reduce((s,p)=>s+p.health,0)/list.length) : 0;
+  document.getElementById('cs-detail-kpis').innerHTML = [
+    { label:t('해당 프로젝트','Projects'),   val:list.length+t('개',''), color:'#4f46e5' },
+    { label:t('평균 헬스스코어','Avg. Health'), val:avgHealth+t('점','pt'), color:avgHealth>=80?'#059669':avgHealth>=60?'#d97706':'#dc2626' },
+    { label:t('총 사용자','Total Users'),       val:list.reduce((s,p)=>s+p.users,0)+t('명',''), color:'#2563eb' },
+    { label:t('Pro 플랜','Pro Plan'),           val:list.filter(p=>p.plan==='Pro').length+t('개',''), color:'#7c3aed' },
+  ].map(k=>`<div style="background:#f9fafb;border-radius:8px;padding:10px 14px;border-left:3px solid ${k.color}">
+    <div style="font-size:10px;color:#6b7280;margin-bottom:3px">${k.label}</div>
+    <div style="font-size:18px;font-weight:700;color:${k.color}">${k.val}</div>
+  </div>`).join('');
+  document.getElementById('cs-detail-tbody').innerHTML = list.length ? list.map(p=>`
+    <tr style="border-bottom:1px solid #f3f4f6">
+      <td style="font-weight:600;padding:8px 4px">${p.name}</td>
+      <td style="padding:8px 4px"><span class="tag">${ty(p.type)}</span></td>
+      <td style="padding:8px 4px">${healthBadge(p.health)}</td>
+      <td style="padding:8px 4px;color:${p.daysLast>14?'#dc2626':'#374141'}">${daysAgoText(p.daysLast)}</td>
+      <td style="padding:8px 4px">${p.users}${t('명','')}</td>
+      <td style="padding:8px 4px"><span style="background:${p.plan==='Pro'?'#ede9fe':'#dbeafe'};color:${p.plan==='Pro'?'#7c3aed':'#2563eb'};border-radius:4px;padding:1px 7px;font-size:11px;font-weight:600">${p.plan==='Pro'?'🚀 Pro':'📦 Basic'}</span></td>
+      <td style="padding:8px 4px;color:#6b7280">${p.csOwner}</td>
+    </tr>`).join('')
+    : `<tr><td colspan="7" style="text-align:center;color:#9ca3af;padding:24px">${t('해당 조건의 프로젝트 없음','No projects matching criteria')}</td></tr>`;
+}
+
+// ====== 조직관리자 상세 모달 ======
+function openOrgDetailModal(type) {
+  renderOrgDetailModal(type);
+  document.getElementById('org-detail-overlay').classList.add('open');
+}
+function closeOrgDetailModal(e) {
+  if (e && e.target !== document.getElementById('org-detail-overlay')) return;
+  document.getElementById('org-detail-overlay').classList.remove('open');
+}
+function renderOrgDetailModal(type) {
+  const titles = {
+    all:    t('🏗️ 전체 프로젝트 현황','🏗️ All Projects Overview'),
+    active: t('✅ 활성 프로젝트 현황','✅ Active Projects Overview'),
+    users:  t('👥 전체 사용자 현황','👥 User Overview'),
+    health: t('📊 조직 건강도 분석','📊 Org Health Analysis'),
+  };
+  const subs = {
+    all:    t('조직 내 등록된 전체 프로젝트 · 엔터프라이즈 플랜','All registered projects · Enterprise Plan'),
+    active: t(`계약 ${enterpriseContract.contractProjects}개 중 활성 ${enterpriseContract.activeProjects}개 · 최근 업로드 기준`,`Active ${enterpriseContract.activeProjects} of ${enterpriseContract.contractProjects} contracted · Based on recent uploads`),
+    users:  t('권한별 사용자 분포 및 참여도','User distribution & engagement by role'),
+    health: t('프로젝트별 헬스스코어 및 구성요소 분석','Health score breakdown by project'),
+  };
+  document.getElementById('org-detail-title').textContent = titles[type];
+  document.getElementById('org-detail-sub').textContent = subs[type];
+  const body = document.getElementById('org-detail-body');
+  const planBadge = () => `<span style="background:#ede9fe;color:#7c3aed;border-radius:4px;padding:1px 7px;font-size:11px;font-weight:600">🏢 ${t('엔터프라이즈','Enterprise')}</span>`;
+
+  if (type === 'all' || type === 'active') {
+    const list = type === 'active' ? csProjects.filter(p=>p.daysLast<=7||p.health>=70) : csProjects;
+    const avgH = Math.round(list.reduce((s,p)=>s+p.health,0)/(list.length||1));
+    body.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px">
+        ${[
+          {label:t('프로젝트 수','Projects'), val:list.length+t('개',''), color:'#4f46e5'},
+          {label:t('평균 헬스스코어','Avg. Health'), val:avgH+t('점','pt'), color:avgH>=70?'#059669':'#d97706'},
+          {label:t('총 사용자','Total Users'), val:list.reduce((s,p)=>s+p.users,0)+t('명',''), color:'#2563eb'},
+          {label:t('이번달 업로드 횟수','Monthly Uploads'), val:list.filter(p=>p.daysLast<=30).length*2+t('회','x'), color:'#7c3aed'},
+        ].map(k=>`<div style="background:#f9fafb;border-radius:8px;padding:10px 14px;border-left:3px solid ${k.color}">
+          <div style="font-size:10px;color:#6b7280;margin-bottom:3px">${k.label}</div>
+          <div style="font-size:18px;font-weight:700;color:${k.color}">${k.val}</div>
+        </div>`).join('')}
+      </div>
+      <table>
+        <thead><tr><th>${t('프로젝트','Project')}</th><th>${t('유형','Type')}</th><th>${t('건강도','Health')}</th><th>${t('사용자','Users')}</th><th>${t('플랜','Plan')}</th><th style="text-align:right">${t('소스포토','Photos')}</th><th style="text-align:right">${t('데이터','Data')}</th></tr></thead>
+        <tbody>${list.map(p=>`
+          <tr style="border-bottom:1px solid #f3f4f6">
+            <td style="font-weight:600;padding:7px 4px">${p.name}</td>
+            <td style="padding:7px 4px"><span class="tag">${ty(p.type)}</span></td>
+            <td style="padding:7px 4px">${healthBadge(p.health)}</td>
+            <td style="padding:7px 4px">${p.users}${t('명','')}</td>
+            <td style="padding:7px 4px">${planBadge()}</td>
+            <td style="padding:7px 4px;text-align:right;font-weight:600;color:#4f46e5">${p.totalPhotos.toLocaleString()}${t('장','')}</td>
+            <td style="padding:7px 4px;text-align:right;font-weight:600;color:#2563eb">${p.totalGB} GB</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+
+  } else if (type === 'users') {
+    const roleStats = [
+      {role:'Admin',  count:28, avgSession:24, topFeature:'지도보기', color:'#4f46e5'},
+      {role:'Pilot',  count:41, avgSession:18, topFeature:'이슈등록', color:'#dc2626'},
+      {role:'Member', count:32, avgSession:31, topFeature:'도면열람', color:'#2563eb'},
+      {role:'Viewer', count:33, avgSession:12, topFeature:'360보기',  color:'#059669'},
+    ];
+    const total = roleStats.reduce((s,r)=>s+r.count, 0);
+    body.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px">
+        ${roleStats.map(r=>`<div style="background:#f9fafb;border-radius:8px;padding:10px 14px;border-left:3px solid ${r.color}">
+          <div style="font-size:10px;color:#6b7280;margin-bottom:3px">${r.role}</div>
+          <div style="font-size:18px;font-weight:700;color:${r.color}">${r.count}${t('명','')}</div>
+          <div style="font-size:10px;color:#9ca3af;margin-top:2px">${t(`전체의 ${Math.round(r.count/total*100)}%`,`${Math.round(r.count/total*100)}% of total`)}</div>
+        </div>`).join('')}
+      </div>
+      <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:10px">${t('권한별 참여도 분포','Engagement by Role')}</div>
+      ${roleStats.map(r=>`
+        <div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #f3f4f6">
+          <div style="width:72px;font-size:12px;font-weight:500;color:#374151">${r.role}</div>
+          <div style="flex:1;background:#e5e7eb;border-radius:4px;height:10px;overflow:hidden">
+            <div style="width:${Math.round(r.count/total*100)}%;height:100%;background:${r.color};border-radius:4px"></div>
+          </div>
+          <div style="width:32px;text-align:right;font-size:11px;font-weight:600;color:${r.color}">${r.count}${t('명','')}</div>
+          <div style="width:60px;font-size:11px;color:#6b7280">${t('평균','Avg.')} ${r.avgSession}${t('분','min')}</div>
+          <div style="width:66px"><span style="background:#ede9fe;color:#7c3aed;border-radius:3px;padding:1px 6px;font-size:10px">${tf(r.topFeature)}</span></div>
+        </div>`).join('')}
+      <div style="margin-top:14px">
+        <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:10px">${t('프로젝트별 사용자 수','Users per Project')}</div>
+        ${csProjects.map(p=>`
+          <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #f3f4f6">
+            <div style="width:110px;font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</div>
+            <div style="flex:1;background:#e5e7eb;border-radius:4px;height:8px;overflow:hidden">
+              <div style="width:${Math.round(p.users/15*100)}%;height:100%;background:#4f46e5;border-radius:4px"></div>
+            </div>
+            <div style="width:32px;text-align:right;font-size:11px;font-weight:600">${p.users}${t('명','')}</div>
+          </div>`).join('')}
+      </div>`;
+
+  } else if (type === 'health') {
+    const sorted = [...csProjects].sort((a,b)=>b.health-a.health);
+    const avg = Math.round(sorted.reduce((s,p)=>s+p.health,0)/sorted.length);
+    body.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px">
+        ${[
+          {label:t('조직 평균','Org Avg.'), val:avg+t('점','pt'), color:avg>=70?'#059669':'#d97706'},
+          {label:t('정상 (80+)','Normal (80+)'), val:sorted.filter(p=>p.health>=80).length+t('개',''), color:'#059669'},
+          {label:t('주의 (60~79)','Caution (60-79)'), val:sorted.filter(p=>p.health>=60&&p.health<80).length+t('개',''), color:'#d97706'},
+          {label:t('위험 (~59)','Critical (<60)'), val:sorted.filter(p=>p.health<60).length+t('개',''), color:'#dc2626'},
+        ].map(k=>`<div style="background:#f9fafb;border-radius:8px;padding:10px 14px;border-left:3px solid ${k.color}">
+          <div style="font-size:10px;color:#6b7280;margin-bottom:3px">${k.label}</div>
+          <div style="font-size:18px;font-weight:700;color:${k.color}">${k.val}</div>
+        </div>`).join('')}
+      </div>
+      <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:10px">${t('프로젝트별 건강도 상세','Health Score Details by Project')}</div>
+      ${sorted.map(p=>{
+        const c = p.health>=80?'#059669':p.health>=60?'#d97706':p.health>=40?'#ea580c':'#dc2626';
+        return `<div style="padding:10px 0;border-bottom:1px solid #f3f4f6">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div style="font-weight:600;font-size:13px">${p.name} <span class="tag" style="margin-left:4px">${ty(p.type)}</span></div>
+            <div style="font-size:18px;font-weight:700;color:${c}">${p.health}${t('점','pt')}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+            <div style="background:#f9fafb;border-radius:6px;padding:7px 10px">
+              <div style="font-size:10px;color:#6b7280">${t('접속 빈도','Access Freq.')}</div>
+              <div style="font-size:14px;font-weight:700;color:#4f46e5">${p.healthBreak.access}<span style="font-size:10px;font-weight:400;color:#9ca3af">/40</span></div>
+            </div>
+            <div style="background:#f9fafb;border-radius:6px;padding:7px 10px">
+              <div style="font-size:10px;color:#6b7280">${t('데이터 업데이트','Data Updates')}</div>
+              <div style="font-size:14px;font-weight:700;color:#2563eb">${p.healthBreak.data}<span style="font-size:10px;font-weight:400;color:#9ca3af">/35</span></div>
+            </div>
+            <div style="background:#f9fafb;border-radius:6px;padding:7px 10px">
+              <div style="font-size:10px;color:#6b7280">${t('핵심 기능 사용','Feature Usage')}</div>
+              <div style="font-size:14px;font-weight:700;color:#7c3aed">${p.healthBreak.feature}<span style="font-size:10px;font-weight:400;color:#9ca3af">/25</span></div>
+            </div>
+          </div>
+        </div>`;
+      }).join('')}`;
+  }
+}
+
+// ====== TAB ======
+function switchTab(tab,btn) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+tab).classList.add('active');
+  (btn||document.querySelectorAll('.nav-tab')[['field','cs','org'].indexOf(tab)]).classList.add('active');
+}
+function switchTabByName(tab) { switchTab(tab,null); }
+function filterCS(filter,btn) {
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderCS(filter);
+}
+
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ ['modal-overlay','user-modal-overlay','photo-modal-overlay','data-modal-overlay','issue-modal-overlay','cs-detail-overlay','org-detail-overlay'].forEach(id=>document.getElementById(id)?.classList.remove('open')); } });
+
+// ====== USER ACCESS HISTORY DATA ======
+const historyData = [
+  {user:'김현우', role:'Admin',  project:'힐스테이트 광교',  date:'2026-04-28', time:'09:12', sessionMin:34, features:['지도보기','소스포토'], device:'desktop'},
+  {user:'박지영', role:'Pilot',  project:'힐스테이트 광교',  date:'2026-04-28', time:'09:45', sessionMin:18, features:['이슈등록','ESS'], device:'mobile'},
+  {user:'이도현', role:'Member', project:'서울 지하철 9호선',date:'2026-04-28', time:'10:03', sessionMin:42, features:['도면열람','360보기'], device:'desktop'},
+  {user:'최서연', role:'Member', project:'힐스테이트 광교',  date:'2026-04-28', time:'10:31', sessionMin:27, features:['도면열람'], device:'tablet'},
+  {user:'정민준', role:'Viewer', project:'서울 지하철 9호선',date:'2026-04-28', time:'11:00', sessionMin:12, features:['리포트'], device:'desktop'},
+  {user:'강수현', role:'Admin',  project:'판교 물류센터',    date:'2026-04-28', time:'11:22', sessionMin:29, features:['지도보기','이슈등록'], device:'mobile'},
+  {user:'오재원', role:'Pilot',  project:'포스코 광양제철소',date:'2026-04-27', time:'14:08', sessionMin:55, features:['ESS','이슈등록','지도보기'], device:'desktop'},
+  {user:'윤소희', role:'Member', project:'LG화학 여수공장',  date:'2026-04-27', time:'14:35', sessionMin:21, features:['BIM','도면열람'], device:'desktop'},
+  {user:'김현우', role:'Admin',  project:'힐스테이트 광교',  date:'2026-04-27', time:'15:10', sessionMin:38, features:['지도보기','소스포토','360보기'], device:'desktop'},
+  {user:'한지수', role:'Viewer', project:'현대건설 DMC',     date:'2026-04-27', time:'16:00', sessionMin:9,  features:['리포트'], device:'mobile'},
+  {user:'이도현', role:'Member', project:'서울 지하철 9호선',date:'2026-04-26', time:'09:30', sessionMin:44, features:['도면열람','BIM'], device:'desktop'},
+  {user:'박지영', role:'Pilot',  project:'힐스테이트 광교',  date:'2026-04-26', time:'10:15', sessionMin:23, features:['이슈등록'], device:'mobile'},
+  {user:'강수현', role:'Admin',  project:'판교 물류센터',    date:'2026-04-25', time:'08:55', sessionMin:31, features:['지도보기','소스포토'], device:'desktop'},
+  {user:'오재원', role:'Pilot',  project:'포스코 광양제철소',date:'2026-04-25', time:'13:40', sessionMin:47, features:['ESS','이슈등록'], device:'desktop'},
+  {user:'최서연', role:'Member', project:'힐스테이트 광교',  date:'2026-04-24', time:'11:00', sessionMin:19, features:['도면열람'], device:'tablet'},
+  {user:'정민준', role:'Viewer', project:'서울 지하철 9호선',date:'2026-04-24', time:'14:20', sessionMin:14, features:['리포트','지도보기'], device:'desktop'},
+  {user:'윤소희', role:'Member', project:'LG화학 여수공장',  date:'2026-04-23', time:'09:05', sessionMin:62, features:['BIM','도면열람','360보기'], device:'desktop'},
+  {user:'김현우', role:'Admin',  project:'힐스테이트 광교',  date:'2026-04-23', time:'10:40', sessionMin:41, features:['지도보기','소스포토'], device:'desktop'},
+  {user:'강수현', role:'Admin',  project:'판교 물류센터',    date:'2026-04-22', time:'09:20', sessionMin:33, features:['지도보기'], device:'mobile'},
+  {user:'박지영', role:'Pilot',  project:'힐스테이트 광교',  date:'2026-04-22', time:'11:50', sessionMin:16, features:['ESS','이슈등록'], device:'mobile'},
+];
+
+let histPeriod = 7;
+let histPage   = 1;
+const HIST_PAGE_SIZE = 8;
+
+function setHistPeriod(n, btn) {
+  histPeriod = n; histPage = 1;
+  document.querySelectorAll('#page-org .filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderHistory();
+}
+
+function getFilteredHistory() {
+  const proj = document.getElementById('hist-filter-project').value;
+  const role = document.getElementById('hist-filter-role').value;
+  const cutoff = new Date('2026-04-28');
+  cutoff.setDate(cutoff.getDate() - histPeriod + 1);
+  const cutStr = cutoff.toISOString().slice(0,10);
+  return historyData.filter(h =>
+    (proj === '전체' || h.project === proj) &&
+    (role === '전체' || h.role === role) &&
+    h.date >= cutStr
+  );
+}
+
+function renderHistory() {
+  const data = getFilteredHistory();
+  histPage = 1;
+  renderHistoryPage(data);
+}
+
+function renderHistoryPage(data) {
+  const total = data.length;
+  const pages = Math.ceil(total / HIST_PAGE_SIZE);
+  const paged = data.slice((histPage-1)*HIST_PAGE_SIZE, histPage*HIST_PAGE_SIZE);
+
+  const deviceIcon = {desktop:'🖥️', mobile:'📱', tablet:'💻'};
+  const roleColors = {'Admin':'#4f46e5','Pilot':'#dc2626','Member':'#2563eb','Viewer':'#059669'};
+
+  document.getElementById('hist-tbody').innerHTML = paged.map(h => `
+    <tr>
+      <td style="color:#6b7280">${h.date} ${h.time}</td>
+      <td style="font-weight:600">${h.user}</td>
+      <td><span style="font-size:11px;font-weight:600;background:${roleColors[h.role]||'#6b7280'}18;color:${roleColors[h.role]||'#6b7280'};border-radius:4px;padding:1px 7px">${h.role}</span></td>
+      <td style="color:#374151">${h.project}</td>
+      <td style="text-align:center">${deviceIcon[h.device]||'—'}</td>
+    </tr>`).join('') || `<tr><td colspan="5" style="text-align:center;color:#9ca3af;padding:20px">${t('해당 조건의 데이터 없음','No data matching criteria')}</td></tr>`;
+
+  // Pagination
+  document.getElementById('hist-pagination').innerHTML = total > HIST_PAGE_SIZE
+    ? Array.from({length:pages},(_,i)=>i+1).map(p=>
+        `<button onclick="histPage=${p};renderHistory()" style="padding:3px 9px;border-radius:5px;border:1px solid ${p===histPage?'#4f46e5':'#e5e7eb'};background:${p===histPage?'#4f46e5':'#fff'};color:${p===histPage?'#fff':'#6b7280'};font-size:11px;cursor:pointer">${p}</button>`
+      ).join('')
+    : '';
+}
+
+// ====== ORG2 (횟수차감) DATA & RENDER ======
+const org2ContractData = [
+  {name:'롯데캐슬 강남',   total:24, used:20},
+  {name:'롯데캐슬 송파',   total:30, used:14},
+  {name:'롯데캐슬 분당',   total:20, used:19},
+  {name:'롯데몰 수원',     total:18, used:6 },
+  {name:'롯데 월드타워',   total:36, used:28},
+  {name:'롯데캐슬 마포',   total:24, used:11},
+];
+
+function renderOrg2Contracts() {
+  const totalContract = org2ContractData.reduce((s,c)=>s+c.total, 0);
+  const totalUsed     = org2ContractData.reduce((s,c)=>s+c.used,  0);
+  const totalLeft     = totalContract - totalUsed;
+  const totalPct      = Math.round(totalUsed / totalContract * 100);
+  document.getElementById('org2-contract-summary').innerHTML = `
+    <div style="background:linear-gradient(135deg,#1a1a2e,#312e81);border-radius:12px;padding:18px 22px;margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="width:42px;height:42px;background:rgba(255,255,255,0.15);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px">📋</div>
+          <div>
+            <div style="font-size:15px;font-weight:700;color:#fff">${t('횟수차감 플랜','Credit Plan')}</div>
+            <div style="font-size:12px;color:rgba(255,255,255,0.5);margin-top:2px">${t('롯데건설 주택사업본부','Lotte E&C Housing')} · ${t('소스포토 3,000장당 1회 차감','1 credit per 3,000 photos')}</div>
+          </div>
+        </div>
+        <span style="background:#6366f1;color:#fff;border-radius:20px;padding:4px 14px;font-size:12px;font-weight:700">${t('현재 플랜','Current Plan')}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px">
+        <div style="background:rgba(255,255,255,0.08);border-radius:10px;padding:12px 14px;text-align:center">
+          <div style="font-size:11px;color:rgba(255,255,255,0.5);margin-bottom:4px">${t('총 계약 횟수','Total Credits')}</div>
+          <div style="font-size:26px;font-weight:800;color:#fff">${totalContract}<span style="font-size:13px;font-weight:500;color:rgba(255,255,255,0.6);margin-left:2px">${t('회','cr')}</span></div>
+        </div>
+        <div style="background:rgba(255,255,255,0.08);border-radius:10px;padding:12px 14px;text-align:center">
+          <div style="font-size:11px;color:rgba(255,255,255,0.5);margin-bottom:4px">${t('사용 횟수','Used')}</div>
+          <div style="font-size:26px;font-weight:800;color:#a5b4fc">${totalUsed}<span style="font-size:13px;font-weight:500;color:rgba(255,255,255,0.6);margin-left:2px">${t('회','cr')}</span></div>
+        </div>
+        <div style="background:rgba(255,255,255,0.08);border-radius:10px;padding:12px 14px;text-align:center">
+          <div style="font-size:11px;color:rgba(255,255,255,0.5);margin-bottom:4px">${t('잔여 횟수','Remaining')}</div>
+          <div style="font-size:26px;font-weight:800;color:${totalLeft<=10?'#fca5a5':totalLeft<=20?'#fde68a':'#6ee7b7'}">${totalLeft}<span style="font-size:13px;font-weight:500;color:rgba(255,255,255,0.6);margin-left:2px">${t('회','cr')}</span></div>
+        </div>
+      </div>
+      <div style="margin-bottom:6px">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,0.5);margin-bottom:5px">
+          <span>${t('전체 사용률','Overall Usage')}</span><span style="font-weight:700;color:${totalPct>90?'#fca5a5':totalPct>70?'#fde68a':'#6ee7b7'}">${totalPct}%</span>
+        </div>
+        <div style="background:rgba(255,255,255,0.15);border-radius:6px;height:10px;overflow:hidden">
+          <div style="width:${totalPct}%;height:100%;border-radius:6px;background:linear-gradient(90deg,#6366f1,${totalPct>90?'#dc2626':totalPct>70?'#d97706':'#4ade80'});transition:width 0.6s"></div>
+        </div>
+      </div>
+    </div>
+    ${(() => {
+      const groups = { normal:[], caution:[], danger:[] };
+      org2ContractData.forEach(c => {
+        const p = Math.round(c.used/c.total*100);
+        if (p >= 90) groups.danger.push(c);
+        else if (p >= 70) groups.caution.push(c);
+        else groups.normal.push(c);
+      });
+      const total = org2ContractData.length;
+      const bar = (n, color) => n > 0 ? `<div style="flex:${n};background:${color};height:100%;border-radius:0"></div>` : '';
+      return `<div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:14px 18px">
+        <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:12px">${t('종합 상황 분포','Overall Status')}</div>
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <div style="flex:1;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px 12px;text-align:center">
+            <div style="font-size:10px;color:#059669;font-weight:600;margin-bottom:4px">${t('✅ 정상 (70% 미만)','✅ Normal (<70%)')}</div>
+            <div style="font-size:22px;font-weight:800;color:#059669">${groups.normal.length}<span style="font-size:12px;font-weight:500;color:#6b7280">${t('개',' sites')}</span></div>
+            <div style="font-size:10px;color:#9ca3af;margin-top:3px">${groups.normal.map(c=>c.name.replace('롯데','').trim()).join(', ')||'—'}</div>
+          </div>
+          <div style="flex:1;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:10px 12px;text-align:center">
+            <div style="font-size:10px;color:#d97706;font-weight:600;margin-bottom:4px">${t('⚡ 주의 (70~89%)','⚡ Caution (70-89%)')}</div>
+            <div style="font-size:22px;font-weight:800;color:#d97706">${groups.caution.length}<span style="font-size:12px;font-weight:500;color:#6b7280">${t('개',' sites')}</span></div>
+            <div style="font-size:10px;color:#9ca3af;margin-top:3px">${groups.caution.map(c=>c.name.replace('롯데','').trim()).join(', ')||'—'}</div>
+          </div>
+          <div style="flex:1;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:10px 12px;text-align:center">
+            <div style="font-size:10px;color:#dc2626;font-weight:600;margin-bottom:4px">${t('🚨 위험 (90% 이상)','🚨 Critical (90%+)')}</div>
+            <div style="font-size:22px;font-weight:800;color:#dc2626">${groups.danger.length}<span style="font-size:12px;font-weight:500;color:#6b7280">${t('개',' sites')}</span></div>
+            <div style="font-size:10px;color:#9ca3af;margin-top:3px">${groups.danger.map(c=>c.name.replace('롯데','').trim()).join(', ')||'—'}</div>
+          </div>
+        </div>
+        <div style="display:flex;height:10px;border-radius:6px;overflow:hidden;background:#e5e7eb">
+          ${bar(groups.normal.length,'#059669')}
+          ${bar(groups.caution.length,'#d97706')}
+          ${bar(groups.danger.length,'#dc2626')}
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:#9ca3af;margin-top:4px">
+          <span>${t('전체','Total')} ${total}${t('개 프로젝트',' projects')}</span>
+          <span>${t('정상','Normal')} ${Math.round(groups.normal.length/total*100)}% · ${t('주의','Caution')} ${Math.round(groups.caution.length/total*100)}% · ${t('위험','Critical')} ${Math.round(groups.danger.length/total*100)}%</span>
+        </div>
+      </div>`;
+    })()}`;
+
+  document.getElementById('org2-contract-grid').innerHTML = org2ContractData.map(c => {
+    return `<div style="background:#f9fafb;border-radius:10px;border:1px solid #e5e7eb;padding:14px">
+      <div style="font-weight:600;font-size:13px;margin-bottom:10px">${c.name}</div>
+      <div style="display:flex;align-items:baseline;gap:6px;margin-bottom:4px">
+        <span style="font-size:22px;font-weight:800;color:#4f46e5">${c.used}</span>
+        <span style="font-size:12px;color:#9ca3af">${t('회 사용','credits used')}</span>
+      </div>
+      <div style="font-size:11px;color:#6b7280">${t('계약','Contract')} ${c.total}${t('회','')} · ${t('잔여','Rem.')} ${c.total - c.used}${t('회','cr')}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderOrg2Adoption() {
+  document.getElementById('org2-adoption-bars').innerHTML = adoptionData.map((d,i) => `
+    <div class="adopt-row" style="margin-bottom:8px;display:flex;align-items:center;gap:8px">
+      <span style="width:8px;height:8px;border-radius:50%;background:${FEAT_COLORS[i]};flex-shrink:0;display:inline-block"></span>
+      <span style="flex:1;font-size:12px;color:#374151">${tf(d.feature)}</span>
+      <span style="font-size:12px;font-weight:700;color:${FEAT_COLORS[i]}">${d.count2.toLocaleString()}${t('회','x')}</span>
+    </div>`).join('');
+
+  if (org2AdoptionDonutChart) { org2AdoptionDonutChart.destroy(); org2AdoptionDonutChart = null; }
+  org2AdoptionDonutChart = new Chart(document.getElementById('org2-adoption-donut'), {
+    type: 'doughnut',
+    data: {
+      labels: adoptionData.map(d => tf(d.feature)),
+      datasets: [{ data: adoptionData.map(d => d.count2), backgroundColor: FEAT_COLORS, borderWidth: 2, borderColor: '#fff' }]
+    },
+    options: {
+      responsive: true,
+      cutout: '62%',
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => ` ${c.label}: ${c.raw.toLocaleString()}${t('회','x')}` } }
+      }
+    }
+  });
+}
+
+
+function renderOrg2FeatureTable() {
+  document.getElementById('org2-feature-table-body').innerHTML = featureProjects.map(p => `
+    <tr>
+      <td style="font-weight:600">${p.name}</td>
+      <td style="text-align:center">${p.bim?'✅':'—'}</td>
+      <td style="text-align:center">${p.drawing?'✅':'—'}</td>
+      <td style="text-align:center">${p.ess?'✅':'—'}</td>
+      <td style="text-align:center">${p.indoor?'✅':'—'}</td>
+      <td style="text-align:center">${p.drone?'✅':'—'}</td>
+      <td style="text-align:center">${p.timelapse?'✅':'—'}</td>
+    </tr>`).join('');
+}
+
+function renderOrg2HistorySummary() {
+  const deviceIcon = {desktop:'🖥️', mobile:'📱', tablet:'💻'};
+  const roleColors = {'Admin':'#4f46e5','Pilot':'#dc2626','Member':'#2563eb','Viewer':'#059669'};
+  document.getElementById('org2-hist-tbody').innerHTML = historyData.slice(0, 10).map(h => `
+    <tr>
+      <td style="color:#6b7280">${h.date} ${h.time}</td>
+      <td style="font-weight:600">${h.user}</td>
+      <td><span style="font-size:11px;font-weight:600;background:${roleColors[h.role]||'#6b7280'}18;color:${roleColors[h.role]||'#6b7280'};border-radius:4px;padding:1px 7px">${h.role}</span></td>
+      <td style="color:#374151">${h.project}</td>
+      <td style="text-align:center">${deviceIcon[h.device]||'—'}</td>
+    </tr>`).join('');
+}
+
+// ====== INIT ======
+renderCS('all');
+renderInactive();
+renderAdoption();
+renderContracts();
+renderFeatureTable();
+renderPipeline();
+renderUpsellMatrix();
+renderOpportunities();
+renderLifecycle();
+renderActionQueue();
+renderHistory();
+renderOrg2Contracts();
+renderOrg2Adoption();
+renderOrg2FeatureTable();
+renderOrg2HistorySummary();
+window.addEventListener('load', () => { switchFieldProject('pro'); initCharts(); applyLangStatic(); });
+</script>
+</body>
+</html>
